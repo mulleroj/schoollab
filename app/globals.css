@@ -368,11 +368,58 @@ section[id] { scroll-margin-top: 20px; }
   transform: perspective(760px) rotateY(calc(var(--look-x) * 7deg)) rotateX(calc(var(--look-y) * -6deg));
 }
 .gauge text { text-anchor: middle; font-weight: 700; fill: #222126; }
-.needle { transform: rotate(-68deg); transform-origin: 0 0; transition: transform .6s cubic-bezier(.16,.88,.26,1); }
+.needle { transform: rotate(-68deg); transform-origin: 0 0; }
+.lab-motion {
+  position: absolute;
+  z-index: 1;
+  bottom: 4px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding-inline: 8px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: .79rem;
+  font-weight: 550;
+  color: #b6c8ce;
+}
+.lab-motion svg { color: #81ebec; }
+.lab-motion:is(:hover, :focus-visible) { color: white; background: #19333c; }
+@media (max-width: 760px) {
+  .lab-motion {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 12px;
+    width: 40px;
+    padding: 0;
+  }
+  .lab-motion::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 4px;
+    border-radius: 50%;
+    border: 1px solid #65ceda99;
+    background: #0c303e;
+  }
+  .lab-motion span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab-motion { display: none; }
+}
+.hero[data-suspended] :is(.charge path, .link-flash, .orbit-beam, .greeting) {
+  animation-play-state: paused !important;
+}
 .glint { transform: translate(calc(var(--look-x) * 42px), calc(var(--look-y) * 35px)); }
 .pilot { fill: #993e19; transition: fill .2s; }
 .backlight { opacity: .03; transition: opacity .4s; }
-.charge { stroke: #ffd897; }
+.charge { stroke: #ffd897; opacity: 0; transition: opacity .55s; }
+.charge .live-pulse { stroke: #fff6cf; stroke-width: 3; filter: drop-shadow(0 0 3px #ffae31); }
+.board > g:first-of-type { transition: stroke .65s, stroke-opacity .65s; }
+.site-shell[data-powered="true"] .charge { opacity: 1; }
 .charge path, .link-flash, .orbit-beam { stroke-dasharray: 14 86; opacity: 0; }
 .brand-connection {
   position: absolute;
@@ -394,7 +441,7 @@ section[id] { scroll-margin-top: 20px; }
 .site-shell[data-powered="true"] .pilot { fill: #fffbd4; filter: drop-shadow(0 0 5px orange); }
 .site-shell[data-powered="true"] .backlight { opacity: .32; transition-delay: .14s; }
 .site-shell[data-powered="true"] .needle { transform: rotate(36deg); }
-.site-shell[data-powered="true"] .board > g:first-of-type { stroke: #ffb848; stroke-opacity: .92; transition: stroke .4s .35s; }
+.site-shell[data-powered="true"] .board > g:first-of-type { stroke: #ffb848; stroke-opacity: .92; transition-delay: .35s; }
 .site-shell[data-powered="true"] .atmosphere::after { opacity: 1; transition-delay: .9s; }
 .site-shell[data-powered="true"] .link-path { opacity: .95; transition-delay: .65s; }
 
@@ -404,8 +451,7 @@ section[id] { scroll-margin-top: 20px; }
   .hero-lead { animation-delay: .16s; }
   .hero-link { animation-delay: .22s; }
   .earth-station, .electro-world { animation-duration: .9s; }
-  .site-shell[data-powered="true"] .needle { animation: calibrate 1.28s .12s both; }
-  .site-shell[data-powered="true"] .charge path { animation: current .9s .4s ease-out both; }
+  .site-shell[data-powered="true"] .charge path { animation: current .9s .4s ease-out backwards; }
   .site-shell[data-powered="true"] .charge path:nth-child(3n) { animation-delay: .57s; }
   .site-shell[data-powered="true"] .charge path:nth-child(3n + 1) { animation-delay: .75s; }
   .site-shell[data-powered="true"] .link-flash { animation: current 1.45s .68s ease-in-out; }
@@ -429,13 +475,6 @@ section[id] { scroll-margin-top: 20px; }
     animation: receive 1.05s 2.49s both;
   }
   .site-shell[data-powered="true"] .project-portal:nth-child(2)::after { animation-delay: 2.72s; }
-}
-@keyframes calibrate {
-  0% { transform: rotate(-68deg); animation-timing-function: cubic-bezier(.32,0,.2,1); }
-  46% { transform: rotate(53deg); }
-  66% { transform: rotate(30deg); }
-  82% { transform: rotate(38deg); }
-  100% { transform: rotate(36deg); }
 }
 @keyframes current {
   0% { stroke-dashoffset: 14; opacity: 0; }

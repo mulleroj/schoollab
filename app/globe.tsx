@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import land from "./land.json";
+import { startLab, type GlobeFrame } from "./living-lab";
 
 // Sampled from Natural Earth 1:110m land (public domain).
 // Each scanline holds latitude, sample count and half-open runs of dry land.
@@ -34,10 +35,32 @@ const stations = [
   unit(55.3, 25.2), unit(-3.7, 40.4), unit(77.2, 28.6), unit(18.4, -33.9),
 ];
 
-function drawEarth(ctx: CanvasRenderingContext2D, yaw: number, tilt: number, phase: number) {
+// City centres, in longitude/latitude pairs, share the exact land projection.
+// Separate envelopes keep neighbouring lights from switching on as a group.
+const cities = [
+  [-.13,51.51], [2.35,48.86], [13.41,52.52], [12.5,41.9], [18.07,59.33],
+  [-9.14,38.72], [24.94,60.17], [30.52,50.45], [37.62,55.75], [28.98,41.01],
+  [31.24,30.04], [-7.59,33.57], [-17.45,14.7], [3.39,6.45], [15.32,-4.32],
+  [38.76,9.03], [28.05,-26.2], [47.51,-18.88], [46.68,24.71], [51.39,35.69],
+  [67.01,24.86], [72.88,19.08], [80.27,13.08], [90.41,23.81], [69.24,41.31],
+  [82.92,55.03], [100.5,13.76], [103.82,1.35], [106.85,-6.21], [120.98,14.6],
+  [116.41,39.9], [121.47,31.23], [114.17,22.32], [126.98,37.57], [139.69,35.69],
+  [131.89,43.12], [115.86,-31.95], [144.96,-37.81], [151.21,-33.87], [153.03,-27.47],
+  [147.18,-9.44], [174.76,-36.85], [178.45,-18.14], [-157.86,21.31], [-149.9,61.22],
+  [-123.12,49.28], [-122.42,37.77], [-118.24,34.05], [-104.99,39.74], [-96.8,32.78],
+  [-87.63,41.88], [-79.38,43.65], [-71.06,42.36], [-80.19,25.76], [-99.13,19.43],
+  [-82.37,23.11], [-74.07,4.71], [-77.04,-12.05], [-70.67,-33.45], [-58.38,-34.6],
+  [-46.63,-23.55], [-47.88,-15.79], [-60.02,-3.12], [-38.5,-12.97],
+].map(([lon, lat], index) => ({
+  point: unit(lon, lat),
+  offset: index * 2.4,
+  rate: .61 + .22 * Math.sin(index * 17),
+}));
+
+function drawEarth(ctx: CanvasRenderingContext2D, frame: GlobeFrame) {
+  const { yaw, tilt, phase, light: power, seconds, volts } = frame;
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
   const c = Math.cos(tilt), s = Math.sin(tilt);
-  const power = Math.min(1, phase * 3);
   const project = ([x, y, z]: number[]) => {
     const depth = z * cos + x * sin;
     return [(x * cos - z * sin) * radius, (s * depth - y * c) * radius, c * depth + s * y];
@@ -68,11 +91,38 @@ function drawEarth(ctx: CanvasRenderingContext2D, yaw: number, tilt: number, pha
   light.addColorStop(.9, `rgb(${29+10*power} ${112+31*power} ${159+48*power})`);
   light.addColorStop(1, "#7bfaff");
   ctx.fillStyle = light;
-  for (const point of dots) {
-    const [x, y, depth] = project(point);
+  // Avoid allocating a projected array for each of the 6,000+ samples per frame.
+  for (const [px, py, pz] of dots) {
+    const z = pz * cos + px * sin;
+    const depth = c * z + s * py;
     if (depth <= 0) continue;
     const size = .64 + depth * 1.5;
-    ctx.fillRect(x - size / 2, y - size / 2, size, size);
+    ctx.fillRect((px * cos - pz * sin) * radius - size / 2, (s * z - py * c) * radius - size / 2, size, size);
+  }
+
+  if (power > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, tau);
+    ctx.clip();
+    for (const city of cities) {
+      const [x, y, depth] = project(city.point);
+      if (depth <= 0) continue;
+      const t = seconds * city.rate + city.offset;
+      const rise = Math.max(0, Math.sin(t + .62 * Math.sin(seconds * .36 + city.offset)));
+      if (rise < .04) continue;
+      const shimmer = .91 + .09 * Math.sin(2.4 * seconds + city.offset);
+      ctx.globalAlpha = power * Math.min(1, depth * 4) * rise ** 1.5 * shimmer;
+      const r = (4 + depth * 5) * (.8 + volts * .026);
+      const halo = ctx.createRadialGradient(x, y, 0, x, y, r);
+      halo.addColorStop(0, "#ffffff");
+      halo.addColorStop(.17, "#fffad0");
+      halo.addColorStop(.3, "#ffcb5fce");
+      halo.addColorStop(1, "#ffb43600");
+      ctx.fillStyle = halo;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.restore();
   }
 
   const screen = stations.map(project);
@@ -83,7 +133,7 @@ function drawEarth(ctx: CanvasRenderingContext2D, yaw: number, tilt: number, pha
     const mx = (ax + bx) / 2, my = (ay + by) / 2 - height;
     ctx.globalAlpha = Math.min(1, Math.min(az,bz) * 6);
     ctx.strokeStyle = power ? "#8affee" : "#6ce9f7";
-    ctx.lineWidth = power ? 1.25 : .85;
+    ctx.lineWidth = .85 + power * .4;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
     ctx.quadraticCurveTo(mx, my, bx, by);
@@ -116,125 +166,78 @@ const regions = ["Evropa a Afrika", "Amerika", "Tichý oceán", "Asie"];
 export function LanguageGlobe({ powered }: { powered: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [region, setRegion] = useState(0);
-  const longitude = useRef(0);
-  const target = useRef(0);
-  const wake = useRef<(() => void) | null>(null);
+  const [paused, setPaused] = useState(false);
+  const lab = useRef<ReturnType<typeof startLab> | null>(null);
 
   function rotate() {
-    target.current -= Math.PI / 2;
-    setRegion(current => (current + 1) % regions.length);
-    wake.current?.();
+    if (lab.current) setRegion(lab.current.rotate());
   }
 
   useEffect(() => {
     const surface = canvas.current;
-    const hero = surface?.closest(".hero") as HTMLElement | null;
-    const ctx = surface?.getContext("2d");
-    if (!surface || !ctx || !hero) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const start = performance.now();
-    let frame = 0, visible = true;
-    let x = 0, y = 0, destX = 0, destY = 0;
-    let last = start, drawnPhase = -1;
-
-    function request() {
-      if (!frame && visible) frame = requestAnimationFrame(update);
-    }
-    function update(now: number) {
-      frame = 0;
-      if (!hero || !ctx) return;
-      const duration = now - start;
-      const phase = powered ? (reduce.matches ? 1 : Math.max(0, Math.min(1, (duration - 880) / 1650))) : 0;
-      const gap = target.current - longitude.current;
-      const moving = Math.abs(destX-x) + Math.abs(destY-y) > .003;
-      const amount = 1 - Math.exp(-Math.min(now - last, 42) / 105);
-      last = now;
-      if (moving || drawnPhase < 0 || reduce.matches) {
-        x = reduce.matches ? 0 : x + (destX - x) * amount;
-        y = reduce.matches ? 0 : y + (destY - y) * amount;
-        hero.style.setProperty("--look-x", x.toFixed(3));
-        hero.style.setProperty("--look-y", y.toFixed(3));
-      }
-      if (!reduce.matches && (moving || Math.abs(gap) > .001 || (powered && phase < 1))) request();
-      if (drawnPhase === phase && !moving && !gap && !reduce.matches) return;
-      // The switch briefly sweeps across the Atlantic; manual turns persist.
-      const sweep = Math.sin(Math.PI * phase) ** 2;
-      longitude.current += reduce.matches || Math.abs(gap) < .001 ? gap : gap * amount * .64;
-      drawEarth(ctx, longitude.current - .04 + x * .49 - sweep * 1.6 + phase * .15, .41 + y * .2, phase);
-      drawnPhase = phase;
-    }
-    function point(e: PointerEvent) {
-      if (!hero || !fine.matches || reduce.matches || e.pointerType === "touch") return;
-      const bounds = hero.getBoundingClientRect();
-      destX = (e.clientX - bounds.left) / bounds.width * 2 - 1;
-      destY = (e.clientY - bounds.top) / bounds.height * 2 - 1;
-      request();
-    }
-    function reset() { destX = destY = 0; request(); }
-    function size() {
-      if (!surface || !ctx) return;
+    if (!surface) return;
+    const ctx = surface.getContext("2d");
+    function resizeCanvas() {
+      if (!surface) return;
       const scale = Math.min(2, window.devicePixelRatio || 1) * surface.clientWidth / 420;
-      if (surface.width === Math.round(420 * scale) && surface.height === Math.round(360 * scale)) {
-        request();
-        return;
-      }
-      drawnPhase = -1;
+      if (surface.width === Math.round(420 * scale) && surface.height === Math.round(360 * scale)) return;
       surface.width = Math.round(420 * scale);
       surface.height = Math.round(360 * scale);
-      ctx.setTransform(scale, 0, 0, scale, surface.width / 2, surface.height / 2);
-      request();
+      ctx?.setTransform(scale, 0, 0, scale, surface.width / 2, surface.height / 2);
     }
-    wake.current = request;
-    const resize = new ResizeObserver(size);
-    const view = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) request();
-      else { cancelAnimationFrame(frame); frame = 0; }
-    });
-    view.observe(hero);
-    resize.observe(surface);
-    size();
-    hero.addEventListener("pointermove", point);
-    hero.addEventListener("pointerleave", reset);
-    reduce.addEventListener("change", reset);
+    resizeCanvas();
+    const controller = startLab(surface, frame => {
+      if (ctx) drawEarth(ctx, frame);
+    }, resizeCanvas);
+    lab.current = controller;
     return () => {
-      cancelAnimationFrame(frame);
-      wake.current = null;
-      view.disconnect();
-      resize.disconnect();
-      hero.removeEventListener("pointermove", point);
-      hero.removeEventListener("pointerleave", reset);
-      reduce.removeEventListener("change", reset);
+      controller.destroy();
+      lab.current = null;
     };
-  }, [powered]);
+  }, []);
+
+  useEffect(() => {
+    lab.current?.configure(powered, paused);
+  }, [powered, paused]);
 
   return (
-    <div className="earth-station">
-      <div className="language-world" aria-hidden="true">
-        <div className="earth">
-          <div className="atmosphere" />
-          <canvas ref={canvas} />
-          <svg viewBox="0 0 420 360" focusable="false" className="satellites" fill="none">
-            <circle cx="210" cy="180" r="151" stroke="#46819a" strokeDasharray="1 6" />
-            <path stroke="#7ab9ce" d="M210 19v17m0 289v16M49 180h17m288 0h17" />
-            <g transform="rotate(-23 210 180)">
-              <path stroke="#6bdeff" strokeOpacity=".5" d="M21 180a189 50 0 0 1 70-39M399 180a189 50 0 0 0-70-39" />
-              <path stroke="#96fbff" d="M21 180a189 50 0 0 0 378 0" />
-              <path className="orbit-beam" stroke="white" pathLength="100" d="M21 180a189 50 0 0 0 378 0" />
-              <circle className="orbiter" cx="113" cy="223" r="4" fill="white" />
-            </g>
+    <>
+      {powered && (
+        <button className="lab-motion" type="button" onClick={() => setPaused(value => !value)}
+          aria-label={paused ? "Obnovit pohyb laboratoře" : "Pozastavit pohyb laboratoře"}
+          title={paused ? "Obnovit pohyb" : "Pozastavit pohyb"}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            {paused ? <path d="M4 2v12l10-6Z" /> : <path d="M3 2h3.5v12H3zm6.5 0H13v12H9.5z" />}
           </svg>
-          <span className="hello greeting">Hello!</span>
-          <span className="ahoj greeting">Ahoj</span>
+          <span>{paused ? "Obnovit pohyb" : "Pozastavit pohyb"}</span>
+        </button>
+      )}
+      <div className="earth-station">
+        <div className="language-world" aria-hidden="true">
+          <div className="earth">
+            <div className="atmosphere" />
+            <canvas ref={canvas} />
+            <svg viewBox="0 0 420 360" focusable="false" className="satellites" fill="none">
+              <circle cx="210" cy="180" r="151" stroke="#46819a" strokeDasharray="1 6" />
+              <path stroke="#7ab9ce" d="M210 19v17m0 289v16M49 180h17m288 0h17" />
+              <g transform="rotate(-23 210 180)">
+                <path stroke="#6bdeff" strokeOpacity=".5" d="M21 180a189 50 0 0 1 70-39M399 180a189 50 0 0 0-70-39" />
+                <path stroke="#96fbff" d="M21 180a189 50 0 0 0 378 0" />
+                <path className="orbit-beam" stroke="white" pathLength="100" d="M21 180a189 50 0 0 0 378 0" />
+                <circle className="orbiter" cx="113" cy="223" r="4" fill="white" />
+              </g>
+            </svg>
+            <span className="hello greeting">Hello!</span>
+            <span className="ahoj greeting">Ahoj</span>
+          </div>
         </div>
+        <button className="rotate-earth" type="button" onClick={rotate} aria-label="Otočit glóbus" title="Otočit glóbus">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 8a8 8 0 1 1-1 7M5 3v5h5" />
+          </svg>
+        </button>
+        <span className="sr-only" role="status">Glóbus – {regions[region]}</span>
       </div>
-      <button className="rotate-earth" type="button" onClick={rotate} aria-label="Otočit glóbus" title="Otočit glóbus">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 8a8 8 0 1 1-1 7M5 3v5h5" />
-        </svg>
-      </button>
-      <span className="sr-only" role="status">Glóbus – {regions[region]}</span>
-    </div>
+    </>
   );
 }

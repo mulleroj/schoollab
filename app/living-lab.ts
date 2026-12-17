@@ -1,0 +1,278 @@
+// One visible-time clock for the three hero instruments. All times are in seconds.
+const turn = Math.PI * 2;
+const cruise = -turn / 76;
+const nominal = 9.18;
+const random = (low: number, high: number) => low + Math.random() * (high - low);
+const clamp = (x: number) => Math.min(1, Math.max(0, x));
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
+export type GlobeFrame = {
+  yaw: number;
+  tilt: number;
+  phase: number;
+  light: number;
+  seconds: number;
+  volts: number;
+};
+
+function meter(hero: HTMLElement) {
+  const needle = hero.querySelector<SVGGElement>(".needle");
+  let volts = 0, speed = 0;
+  let previous = nominal, target = nominal, changeAt = 1.4, duration = 0;
+
+  function paint() {
+    // The porcelain scale spans 136 degrees from 0 to 12 V.
+    if (needle) needle.style.transform = "rotate(" + (volts * 136 / 12 - 68).toFixed(3) + "deg)";
+    return volts;
+  }
+
+  return {
+    resetTarget() {
+      previous = target = nominal;
+      changeAt = 1.4;
+      duration = 0;
+    },
+    settle(on: boolean) {
+      volts = on ? nominal : 0;
+      speed = 0;
+      return paint();
+    },
+    tick(on: boolean, t: number, dt: number) {
+      if (on && t >= changeAt + duration) {
+        previous = target;
+        changeAt = t;
+        duration = random(1.2, 3.2);
+        // Keep small excursions between the broader changes in load.
+        target = random(7.16, 10.34);
+        if (Math.abs(previous - target) < .55) target = previous > 8.75 ? random(7.3, 8) : random(9.5, 10.2);
+      }
+      const mix = duration ? smooth(clamp((t - changeAt) / duration)) : 0;
+      const demand = on && t >= .12 ? previous + (target - previous) * mix : 0;
+      // Damped moving-coil movement, with a more heavily damped return to zero.
+      // Bound the integration step even when the display skips a frame.
+      const steps = Math.ceil(dt * 120);
+      for (let i = 0; i < steps; i++) {
+        const h = dt / steps;
+        speed += ((demand - volts) * 112 - (on ? 12 : 21.2) * speed) * h;
+        volts = Math.max(0, volts + speed * h);
+      }
+      return paint();
+    },
+  };
+}
+
+function circuits(hero: HTMLElement) {
+  const paths = Array.from(hero.querySelectorAll<SVGPathElement>(".charge path"));
+  const pulses = new Map<SVGPathElement, { start: number; duration: number; reverse: boolean }>();
+  let next = 0;
+  let last = -1;
+  let reverse = false;
+
+  function clear() {
+    for (const path of pulses.keys()) {
+      path.classList.remove("live-pulse");
+      path.style.removeProperty("opacity");
+      path.style.removeProperty("stroke-dashoffset");
+    }
+    pulses.clear();
+    next = 1.78;
+  }
+
+  function tick(t: number, volts: number) {
+    // CSS sends the original three groups through first (last one ends at 1.65 s).
+    const load = clamp((volts - 7) / 3.5);
+    if (t >= next && paths.length) {
+      const index = (last + 1 + Math.floor(Math.random() * (paths.length - 1))) % paths.length;
+      const path = paths[index];
+      if (!pulses.has(path)) {
+        reverse = !reverse;
+        path.classList.add("live-pulse");
+        pulses.set(path, { start: t, duration: random(.95, 1.45) - load * .22, reverse });
+        last = index;
+      }
+      next = t + random(.42, .94) - load * .17;
+    }
+    for (const [path, pulse] of pulses) {
+      const u = clamp((t - pulse.start) / pulse.duration);
+      path.style.strokeDashoffset = (14 - 100 * (pulse.reverse ? 1 - u : u)).toFixed(2);
+      // Some paths start underneath the face. Keep the exposed outer part luminous.
+      const envelope = smooth(clamp(Math.min(u, 1 - u) * 5));
+      path.style.opacity = (envelope * (.8 + load * .2)).toFixed(3);
+      if (u === 1) {
+        path.classList.remove("live-pulse");
+        pulses.delete(path);
+      }
+    }
+  }
+
+  return { clear, tick };
+}
+
+export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame) => void, resizeCanvas: () => void) {
+  const hero = surface.closest<HTMLElement>(".hero")!;
+  const dial = meter(hero);
+  const traces = circuits(hero);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const fine = matchMedia("(hover: hover) and (pointer: fine)");
+  const mobile = matchMedia("(max-width: 760px), (pointer: coarse)");
+  let powered = false, paused = false, visible = true;
+  let request = 0, last = 0, lastTick = 0;
+  let age = 0, seconds = 0, phase = 0, light = 0, volts = 0;
+  let angle = 0, velocity = 0, manual = 0;
+  let x = 0, y = 0, destX = 0, destY = 0;
+
+  function schedule() {
+    if (!request && visible && !document.hidden) request = requestAnimationFrame(update);
+  }
+
+  function suspend() {
+    if (request) cancelAnimationFrame(request);
+    request = last = lastTick = 0;
+  }
+
+  function refresh() {
+    suspend();
+    hero.toggleAttribute("data-suspended", !visible || document.hidden || paused || reduced.matches);
+    schedule();
+  }
+
+  function settle() {
+    age = powered ? 2.53 : 1.5;
+    light = phase = powered ? 1 : 0;
+    velocity = 0;
+    volts = dial.settle(powered);
+    traces.clear();
+  }
+
+  function update(now: number) {
+    request = 0;
+    if (!visible || document.hidden) return;
+    const still = reduced.matches || (paused && powered);
+    const moving = Math.abs(destX - x) + Math.abs(destY - y) > .003 || Math.abs(manual) > .001;
+    const startup = powered && age < 2.53;
+    const running = !still && (powered || age < 1.5 || moving);
+    // Keep fast movement responsive. Steady rotation only travels about 11 canvas units/s.
+    const responsive = startup || moving || !powered;
+    const interval = 1000 / (mobile.matches ? (responsive ? 30 : 20) : (responsive ? 60 : 30));
+    if (running && last && now - lastTick < interval - 1) {
+      schedule();
+      return;
+    }
+    const dt = last ? Math.min(.09, (now - last) / 1000) : 0;
+    last = now;
+    lastTick = lastTick ? Math.min(now, Math.max(now - interval * .5, lastTick + interval)) : now;
+
+    if (!still && (powered || age < 1.5)) {
+      age += dt;
+      volts = dial.tick(powered, age, dt);
+      if (powered) {
+        const oldPhase = phase;
+        phase = clamp((age - .88) / 1.65);
+        light = clamp(phase * 3);
+        seconds += dt;
+        // Apply just the increment of the initial Atlantic sweep so switching
+        // off mid-sweep never resets the position or a manual turn.
+        const sweep = (u: number) => -.8 * (1 - Math.cos(turn * u)) + .15 * u;
+        const delta = sweep(phase) - sweep(oldPhase) + cruise * smooth(phase) * dt;
+        angle += delta;
+        if (dt) velocity = delta / dt;
+        traces.tick(age, volts);
+      } else {
+        velocity *= Math.exp(-dt * 6);
+        angle += velocity * dt;
+        light = Math.max(0, light - dt * 1.55);
+        if (age >= 1.5) settle();
+      }
+    }
+
+    const ease = still ? 1 : 1 - Math.exp(-dt / .105);
+    if (moving || !dt) {
+      x += (destX - x) * ease;
+      y += (destY - y) * ease;
+      hero.style.setProperty("--look-x", x.toFixed(3));
+      hero.style.setProperty("--look-y", y.toFixed(3));
+    }
+    const step = still || Math.abs(manual) <= .001 ? manual : manual * ease * .64;
+    angle += step;
+    manual -= step;
+    if (angle > turn || angle < -turn) angle %= turn;
+
+    render({ yaw: angle - .04 + x * .49, tilt: .41 + y * .2, phase, light, seconds, volts });
+    if (running) schedule();
+    else suspend();
+  }
+
+  function point(event: PointerEvent) {
+    if (!fine.matches || reduced.matches || paused || event.pointerType === "touch") return;
+    const bounds = hero.getBoundingClientRect();
+    destX = (event.clientX - bounds.left) / bounds.width * 2 - 1;
+    destY = (event.clientY - bounds.top) / bounds.height * 2 - 1;
+    schedule();
+  }
+
+  function leave() {
+    if (paused) return;
+    destX = destY = 0;
+    schedule();
+  }
+
+  function preference() {
+    if (reduced.matches) {
+      x = y = destX = destY = 0;
+      angle += manual;
+      manual = 0;
+      settle();
+    }
+    refresh();
+  }
+
+  const resize = new ResizeObserver(() => {
+    resizeCanvas();
+    refresh();
+  });
+  const view = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    refresh();
+  });
+  view.observe(hero);
+  resize.observe(surface);
+  document.addEventListener("visibilitychange", refresh);
+  reduced.addEventListener("change", preference);
+  hero.addEventListener("pointermove", point);
+  hero.addEventListener("pointerleave", leave);
+  settle();
+  refresh();
+
+  return {
+    configure(on: boolean, freeze: boolean) {
+      paused = freeze;
+      if (freeze) {
+        destX = x;
+        destY = y;
+        manual = 0;
+      }
+      if (powered !== on) {
+        powered = on;
+        age = phase = 0;
+        dial.resetTarget();
+        if (powered) traces.clear();
+        if (reduced.matches || (paused && on)) settle();
+      }
+      refresh();
+    },
+    rotate() {
+      manual -= turn / 4;
+      schedule();
+      return ((Math.round(-(angle + manual) * 4 / turn) % 4) + 4) % 4;
+    },
+    destroy() {
+      suspend();
+      resize.disconnect();
+      view.disconnect();
+      document.removeEventListener("visibilitychange", refresh);
+      reduced.removeEventListener("change", preference);
+      hero.removeEventListener("pointermove", point);
+      hero.removeEventListener("pointerleave", leave);
+    },
+  };
+}
