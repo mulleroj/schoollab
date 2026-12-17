@@ -1,6 +1,8 @@
 "use client";
 
-import { CircuitBoard, LanguageGlobe, ProjectArt } from "./illustrations";
+import { LanguageGlobe } from "./globe";
+import { CircuitBoard, Feed, Transfer } from "./instruments";
+import { ProjectArt } from "./illustrations";
 import { useEffect, useRef, useState } from "react";
 import {
   categoryConfig,
@@ -48,19 +50,23 @@ export default function Home() {
   const renderLibraryBook = (book: LibraryBook) => {
     const content = (
       <>
-        <div className={`book-cover${book.cover ? " book-cover-image" : ""}`} aria-hidden="true">
-          {book.cover ? (
-            <img src={book.cover} alt="" loading="lazy" decoding="async" />
-          ) : (
-            <div className="book-cover-frame">
-              <span className="book-cover-kicker">TITUL {String(book.number).padStart(2, "0")}</span>
-              <span className="book-cover-ornament">✦</span>
-              <strong className="book-cover-title">{book.title}</strong>
-              <span className="book-cover-rule" />
-              <span className="book-cover-subtitle">{book.subtitle}</span>
-              <span className="book-cover-author">{book.author}</span>
+        <div className="binding">
+          <div className="volume">
+            <div className={`book-cover${book.cover ? " book-cover-image" : ""}`} aria-hidden="true">
+              {book.cover ? (
+                <img src={book.cover} alt="" loading="lazy" decoding="async" />
+              ) : (
+                <div className="book-cover-frame">
+                  <span className="book-cover-kicker">TITUL {String(book.number).padStart(2, "0")}</span>
+                  <span className="book-cover-ornament">✦</span>
+                  <strong className="book-cover-title">{book.title}</strong>
+                  <span className="book-cover-rule" />
+                  <span className="book-cover-subtitle">{book.subtitle}</span>
+                  <span className="book-cover-author">{book.author}</span>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
         <div className="library-book-content">
           <div className="library-book-meta">
@@ -174,12 +180,17 @@ export default function Home() {
           type="button"
           role="switch"
           aria-checked={powered}
-          aria-label="Rozsvítit LAB"
           aria-describedby="lab-note"
           onClick={() => setPowered((value) => !value)}
         >
-          <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>
-          <span className="switch-label">{powered ? "LAB ON" : "ROZSVÍTIT LAB"}</span>
+          <span className="switch-track" aria-hidden="true">
+            <span className="switch-knob">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M10 2v8m-4.5-5a7 7 0 1 0 9 0" />
+              </svg>
+            </span>
+          </span>
+          <span className="switch-label">{powered ? "ZHASNOUT LAB" : "ROZSVÍTIT LAB"}</span>
         </button>
         <span id="lab-note" className="sr-only">
           {powered
@@ -189,9 +200,7 @@ export default function Home() {
       </header>
 
       <section className="hero" id="top" aria-labelledby="hero-title">
-        <div className="language-world" aria-hidden="true">
-          <LanguageGlobe />
-        </div>
+        <LanguageGlobe powered={powered} />
 
         <div className="hero-center">
           <div className="hero-copy">
@@ -211,20 +220,7 @@ export default function Home() {
           <CircuitBoard />
         </div>
 
-        <div className="brand-connection" aria-hidden="true">
-          <svg viewBox="0 0 1440 122" preserveAspectRatio="none" focusable="false">
-            <defs>
-              <linearGradient id="brand-line-gradient" x1="0" x2="1">
-                <stop offset="0" stopColor="var(--cyan)" />
-                <stop offset="0.48" stopColor="#c6d6d7" />
-                <stop offset="1" stopColor="var(--amber)" />
-              </linearGradient>
-            </defs>
-            <path className="connection-ghost" d="M0 61H620L640 36H800L820 61H1440" />
-            <path className="connection-line" pathLength="1" d="M0 61H620L640 36H800L820 61H1440" />
-            <path className="connection-pulse" pathLength="1" d="M0 61H620L640 36H800L820 61H1440" />
-          </svg>
-        </div>
+        <Transfer />
       </section>
 
       <section className="project-network" id="projects" aria-labelledby="zones-title">
@@ -298,6 +294,7 @@ export default function Home() {
         ref={studyToolsRef}
         aria-labelledby="study-tools-title"
       >
+        <Feed />
         <article className="study-tool-card">
           <div className="study-tool-copy">
             <p className="study-tool-kicker">{studyTool.label}</p>
@@ -334,6 +331,7 @@ export default function Home() {
       </section>
 
       <section className="library-section" id="library" aria-labelledby="library-title">
+        <Feed />
         <div className="library-heading">
           <div className="library-intro">
             <p className="eyebrow">INTERACTIVE READING</p>
