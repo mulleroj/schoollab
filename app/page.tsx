@@ -1,5 +1,7 @@
 "use client";
 
+import { LearningPath } from "./learning";
+import { filmPoster, ProjectGlyph, ProjectHub, ReadingLamp, ReadingRoom } from "./worlds";
 import { LanguageGlobe } from "./globe";
 import { CircuitBoard, Feed, Transfer } from "./instruments";
 import { ProjectArt } from "./illustrations";
@@ -37,6 +39,7 @@ export default function Home() {
     ProjectCategory,
     (typeof categoryConfig)[ProjectCategory],
   ][];
+  const activeBooks = libraryBooks.filter(book => book.status === "active" && book.url);
   const activeFutureLabs = futureLabs.filter((lab) => lab.url !== null);
   const plannedFutureLabs = futureLabs.filter((lab) => lab.url === null);
 
@@ -48,8 +51,8 @@ export default function Home() {
   };
 
   const renderLibraryBook = (book: LibraryBook) => {
-    const content = (
-      <>
+    return (
+      <ReadingRoom key={book.id} id={book.id} title={book.title}>
         <div className="binding">
           <div className="volume">
             <div className={`book-cover${book.cover ? " book-cover-image" : ""}`} aria-hidden="true">
@@ -70,7 +73,7 @@ export default function Home() {
         </div>
         <div className="library-book-content">
           <div className="library-book-meta">
-            <span>INTERACTIVE READING</span>
+            <span>{book.author}</span>
             <span>{book.level}</span>
           </div>
           <h3>{book.title}</h3>
@@ -101,22 +104,13 @@ export default function Home() {
               aria-label={`${book.title} – book trailer`}
               controls
               playsInline
+              poster={filmPoster(book.id)}
               preload="metadata"
               src={book.trailer}
             />
           </div>
         )}
-      </>
-    );
-
-    return book.status === "active" && book.url ? (
-      <article className="library-book" key={book.id}>
-        {content}
-      </article>
-    ) : (
-      <article className="library-book library-book-planned" key={book.id}>
-        {content}
-      </article>
+      </ReadingRoom>
     );
   };
 
@@ -124,7 +118,7 @@ export default function Home() {
     const content = (
       <>
         <span className="future-node" aria-hidden="true" />
-        <span className="future-glyph" aria-hidden="true">{lab.glyph}</span>
+        <ProjectGlyph id={lab.id} fallback={lab.glyph} />
         <strong>{lab.title}</strong>
       </>
     );
@@ -310,23 +304,35 @@ export default function Home() {
               <p>{studyTool.note}</p>
             </div>
           </div>
-          <div className="study-tool-visual" aria-hidden="true">
-            <svg viewBox="0 0 240 200" focusable="false">
-              <path className="study-orbit" d="M35 101c0-39 38-70 85-70s85 31 85 70-38 70-85 70-85-31-85-70Z" />
-              <path className="study-book" pathLength="1" d="M53 63c23-8 45-5 67 9v91c-22-14-44-17-67-9V63Zm134 0c-23-8-45-5-67 9v91c22-14 44-17 67-9V63Z" />
-              <path className="study-book-trace" pathLength="1" d="M53 63c23-8 45-5 67 9v91c-22-14-44-17-67-9V63Zm134 0c-23-8-45-5-67 9v91c22-14 44-17 67-9V63Z" />
-              <path className="study-book-lines" d="M67 80c14-3 27-1 39 5m-39 9c14-3 27-1 39 5m28-9c12-6 25-8 39-5m-39 19c12-6 25-8 39-5" />
-              <circle className="study-spark" cx="120" cy="41" r="5" />
-              <circle className="study-node" cx="44" cy="123" r="4" />
-              <circle className="study-node" cx="196" cy="123" r="4" />
-              <path className="study-flow-rail study-flow-left" d="M106 69C96 78 91 88 87 98c-5 11-20 17-39 24" />
-              <path className="study-flow-rail study-flow-right" d="M134 69c10 9 15 19 19 29 5 11 20 17 39 24" />
-              <path className="study-flow-pulse study-flow-pulse-left study-flow-pulse-cyan" d="M106 69C96 78 91 88 87 98c-5 11-20 17-39 24" pathLength="100" />
-              <path className="study-flow-pulse study-flow-pulse-right study-flow-pulse-gold" d="M134 69c10 9 15 19 19 29 5 11 20 17 39 24" pathLength="100" />
-              <path className="study-brain" d="M106 44c-8-8-21-2-20 8-9 4-8 17 1 20 1 10 14 13 20 5m7-33c8-8 21-2 20 8 9 4 8 17-1 20-1 10-14 13-20 5m-2-31v31" />
-            </svg>
-            <span>LEARN · PRACTICE · REMEMBER</span>
-          </div>
+          <LearningPath>
+            <div className="study-tool-visual" aria-hidden="true">
+              <svg viewBox="0 0 240 200" focusable="false">
+                <defs>
+                  <linearGradient id="lesson-page">
+                    <stop stopColor="#307598"/><stop offset=".44" stopColor="#103752"/>
+                    <stop offset=".5" stopColor="#6271a3"/><stop offset=".56" stopColor="#192a55"/><stop offset="1" stopColor="#61548b"/>
+                  </linearGradient>
+                </defs>
+                <ellipse className="study-orbit" cx="120" cy="111" rx="107" ry="81" />
+                <ellipse cx="120" cy="175" rx="96" ry="13" fill="#728bef" fillOpacity=".15" stroke="#90c7ff" strokeOpacity=".6" />
+                <g transform="translate(0 53) scale(1 .72)">
+                  <path d="M43 69h154v98H43Z" fill="#0c233c" stroke="#87cbea" strokeWidth="2" />
+                  <path className="study-book" pathLength="1" d="M48 53q40-5 72 22 32-27 72-22v99q-42-3-72 16-30-19-72-16Z" />
+                  <path className="study-book-trace" pathLength="1" d="M48 53q40-5 72 22 32-27 72-22v99q-42-3-72 16-30-19-72-16Z" />
+                  <path className="study-book-lines" d="M120 75v93M59 73q24 0 48 14M59 91q24 0 48 14M59 109q24 0 36 7m86-43q-24 0-48 14m48 4q-24 0-48 14m48 4q-24 0-36 7" />
+                </g>
+                <path className="study-flow-rail study-flow-left" d="M109 65Q59 99 35 73T12 141" />
+                <path className="study-flow-rail study-flow-right" d="M131 65Q181 99 205 73T228 141" />
+                <path className="study-flow-pulse study-flow-pulse-left study-flow-pulse-cyan" d="M109 65Q59 99 35 73T12 141" pathLength="100" />
+                <path className="study-flow-pulse study-flow-pulse-right study-flow-pulse-gold" d="M131 65Q181 99 205 73T228 141" pathLength="100" />
+                <path className="study-brain" d="M119 26q-9-18-26-5-16-2-19 16-16 5-12 22-10 18 10 26 6 19 23 14 12 12 24-1Zm2 0q9-18 26-5 16-2 19 16 16 5 12 22 10 18-10 26-6 19-23 14-12 12-24-1Z" />
+                <path d="M74 37 94 53 119 26M62 59l32-6-4 23-18 9m18-9 5 23m-5-23 29-8-25-15-1-32m26 77L90 76M166 37l-20 16-25-27m57 33-32-6 4 23 18 9m-18-9-5 23m5-23-29-8 25-15 1-32m-26 77 29-22" stroke="url(#synapse)" strokeWidth="1.7" fill="none" />
+                {[[74,37],[94,53],[90,76],[168,85],[146,53],[150,76],[147,21]].map(([x,y]) =>
+                  <circle key={x} className="study-node" cx={x} cy={y} r="3.2" />)}
+                <circle className="study-spark" cx="120" cy="68" r="5" />
+              </svg>
+            </div>
+          </LearningPath>
         </article>
       </section>
 
@@ -342,15 +348,22 @@ export default function Home() {
 
         <div className="library-shelf" aria-label="Knihy ve SchoolLab Library">
           <div className="library-books">
-            {libraryBooks.filter((book) => book.status === "active" && book.url).map(renderLibraryBook)}
+            {activeBooks.map(renderLibraryBook)}
           </div>
 
           <aside className="library-coming-soon" aria-labelledby="library-coming-title">
-            <div className="library-spines" aria-hidden="true">
-              <span className="library-spine spine-one" />
-              <span className="library-spine spine-two" />
-              <span className="library-spine spine-three" />
-              <span className="library-spine spine-four" />
+            <div className="bookcase">
+              <ReadingLamp />
+              <nav className="shelf-index" aria-label="Přejít na titul v knihovně">
+                {activeBooks.map(book =>
+                  <a key={book.id} href={`#book-${book.id}`}><span>{book.title}</span></a>
+                )}
+              </nav>
+              <div className="library-spines" aria-hidden="true">
+                {["one", "two", "three", "four", "five", "six"].map(spine =>
+                  <span key={spine} className={`library-spine spine-${spine}`}>✦</span>
+                )}
+              </div>
             </div>
             <p className="library-coming-kicker">DALŠÍ TITULY PŘIPRAVUJEME</p>
             <h3 id="library-coming-title">Knihovna se bude postupně rozrůstat.</h3>
@@ -363,16 +376,13 @@ export default function Home() {
 
       <section className="future-section" id="more" aria-labelledby="future-title">
         <div className="future-intro">
-          <div className="future-expansion-mark" aria-hidden="true">
-            <span className="future-expansion-code">EXPANSION NODE / 05</span>
-            <span className="future-expansion-track"><span /></span>
-          </div>
+          <span className="future-expansion-mark" aria-hidden="true">EXPANSION NODE / 05</span>
           <p className="eyebrow">SchoolLab se rozšiřuje</p>
           <h2 id="future-title">Nové projekty přibývají.</h2>
           <p>Některé už můžeš otevřít, další oblasti postupně připravujeme.</p>
         </div>
         <div className="future-network">
-          <span className="future-network-rail" aria-hidden="true"><span /></span>
+          <ProjectHub />
           <div className="future-groups">
             <div className="future-group" role="group" aria-labelledby="future-active-title">
               <div className="future-group-heading">
