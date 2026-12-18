@@ -43,7 +43,12 @@ export function ReadingRoom({ id, title, children }: { id: string; title: string
 
   return (
     <article id={`book-${id}`} ref={room} className="library-book" data-scene={scene} aria-label={title}>
-      {scene && <img className="scenery" loading="lazy" decoding="async" alt="" src={`/media/${scene}-scene.webp`} />}
+      {scene && (
+        // Pre-encoded local WebP, served directly by the static Vite build.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="scenery" loading="lazy" decoding="async" alt="" src={`/media/${scene}-scene.webp`}
+          width={scene === "london" ? 960 : 1280} height={scene === "london" ? 540 : 720} />
+      )}
       <div className="room-light" aria-hidden="true" />
       {children}
     </article>

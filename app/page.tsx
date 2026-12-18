@@ -57,7 +57,9 @@ export default function Home() {
           <div className="volume">
             <div className={`book-cover${book.cover ? " book-cover-image" : ""}`} aria-hidden="true">
               {book.cover ? (
-                <img src={book.cover} alt="" loading="lazy" decoding="async" />
+                // Static Vite output has no Next image server. Keep the approved lazy WebP.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={book.cover} alt="" loading="lazy" decoding="async" width="1024" height="1536" />
               ) : (
                 <div className="book-cover-frame">
                   <span className="book-cover-kicker">TITUL {String(book.number).padStart(2, "0")}</span>
@@ -98,16 +100,18 @@ export default function Home() {
             <p className="library-book-trailer-label">
               BOOK TRAILER{book.trailerDurationSeconds == null ? "" : ` · ${formatTrailerDuration(book.trailerDurationSeconds)}`}
             </p>
-            {/* The supplied trailer has no caption asset. */}
-            {/* eslint-disable-next-line jsx-a11y/media-has-caption -- no captions were supplied with the source video */}
+            {/* Native lazy loading is not yet in the installed React video types. */}
             <video
+              {...{ loading: "lazy" }}
               aria-label={`${book.title} – book trailer`}
               controls
               playsInline
               poster={filmPoster(book.id)}
               preload="metadata"
               src={book.trailer}
-            />
+            >
+              <track kind="captions" src={book.captions} srcLang="en" label="English" />
+            </video>
           </div>
         )}
       </ReadingRoom>
@@ -133,7 +137,7 @@ export default function Home() {
         target="_blank"
       >
         {content}
-        <span className="future-status" aria-label="Aktivní">
+        <span className="future-status">
           <span className="future-status-dot" aria-hidden="true" />
           Aktivní
         </span>
@@ -142,7 +146,7 @@ export default function Home() {
     ) : (
       <span className="future-lab future-lab-planned" key={lab.id}>
         {content}
-        <span className="future-status future-status-planned" aria-label="Připravujeme">
+        <span className="future-status future-status-planned">
           <span className="future-status-dot" aria-hidden="true" />
           Připravujeme
         </span>
@@ -200,7 +204,7 @@ export default function Home() {
           <div className="hero-copy">
             <p className="eyebrow">Digitální školní laboratoř</p>
             <h1 id="hero-title">SCHOOLLAB</h1>
-            <p className="hero-slogan" aria-label={siteConfig.slogan}>
+            <p className="hero-slogan" lang="en">
               <span>Explore.</span> <span>Learn.</span> <span>Build.</span>
             </p>
             <p className="hero-lead">Digitální prostor pro výuku, experimentování, čtení a objevování.</p>
@@ -346,7 +350,7 @@ export default function Home() {
           <p>Klasická literatura jako interaktivní čtenářské dobrodružství. Čti, rozhoduj se a sleduj, jak tvoje volby mění příběh.</p>
         </div>
 
-        <div className="library-shelf" aria-label="Knihy ve SchoolLab Library">
+        <div className="library-shelf" role="group" aria-label="Knihy ve SchoolLab Library">
           <div className="library-books">
             {activeBooks.map(renderLibraryBook)}
           </div>
@@ -390,11 +394,11 @@ export default function Home() {
                   <p className="future-group-kicker">Aktivní projekty</p>
                   <h3 id="future-active-title">Dostupné nyní</h3>
                 </div>
-                <span className="future-group-count" aria-label={`${activeFutureLabs.length} aktivní projekty`}>
+                <span className="future-group-count">
                   {String(activeFutureLabs.length).padStart(2, "0")}
                 </span>
               </div>
-              <div className="future-list" aria-label="Dostupné projekty">
+              <div className="future-list">
                 {activeFutureLabs.map(renderFutureLab)}
               </div>
             </div>
@@ -405,11 +409,11 @@ export default function Home() {
                   <p className="future-group-kicker">Další směry</p>
                   <h3 id="future-planned-title">Připravujeme</h3>
                 </div>
-                <span className="future-group-count" aria-label={`${plannedFutureLabs.length} připravované projekty`}>
+                <span className="future-group-count">
                   {String(plannedFutureLabs.length).padStart(2, "0")}
                 </span>
               </div>
-              <div className="future-list" aria-label="Připravované projekty">
+              <div className="future-list">
                 {plannedFutureLabs.map(renderFutureLab)}
               </div>
             </div>
@@ -417,7 +421,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer>
+      <footer lang="en">
         <div className="footer-brand">
           <span className="brand-glyph" aria-hidden="true"><span /></span>
           <strong>{siteConfig.name}</strong>

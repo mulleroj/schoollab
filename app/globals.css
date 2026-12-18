@@ -418,6 +418,9 @@ section[id] { scroll-margin-top: 20px; }
 .backlight { opacity: .03; transition: opacity .4s; }
 .charge { stroke: #ffd897; opacity: 0; transition: opacity .55s; }
 .charge .live-pulse { stroke: #fff6cf; stroke-width: 3; filter: drop-shadow(0 0 3px #ffae31); }
+.hero[data-compact] .charge .live-pulse { filter: none; stroke-width: 3.5; }
+.hero[data-compact] .orbiter { filter: none; }
+.hero[data-compact]:not([data-suspended]) .needle { will-change: transform; }
 .board > g:first-of-type { transition: stroke .65s, stroke-opacity .65s; }
 .site-shell[data-powered="true"] .charge { opacity: 1; }
 .charge path, .link-flash, .orbit-beam { stroke-dasharray: 14 86; opacity: 0; }
@@ -1824,11 +1827,11 @@ footer {
   padding: 24px 0;
   border-top: 1px solid var(--line);
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr auto minmax(max-content, 1fr);
   align-items: center;
   gap: clamp(18px, 3vw, 42px);
   color: #7f949a;
-  font: .58rem/1.4 var(--font-mono);
+  font: .75rem/1.4 var(--font-mono);
   letter-spacing: .1em;
   text-transform: uppercase;
 }
@@ -1858,7 +1861,7 @@ footer > p {
 .footer-signature {
   display: inline;
   color: var(--muted);
-  font-size: .72rem;
+  font-size: inherit;
   letter-spacing: .08em;
   white-space: nowrap;
 }
@@ -1881,6 +1884,14 @@ footer > p {
 
 @media (max-width: 760px) {
   .site-shell { --gutter: clamp(16px, 4.6vw, 30px); }
+  /* Skip offscreen layout while reserving the measured phone heights.
+     Keep room for the full-width library backdrop, glows and focus rings. */
+  .study-tools, .library-section, .future-section {
+    content-visibility: auto;
+    overflow-clip-margin: 80px;
+    contain-intrinsic-block-size: auto 960px;
+  }
+  .library-section { contain-intrinsic-block-size: auto 2470px; }
   .topbar {
     grid-template-columns: 1fr auto;
     gap: 0 8px;

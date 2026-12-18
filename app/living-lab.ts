@@ -7,6 +7,7 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
 export type GlobeFrame = {
+  compact: boolean;
   yaw: number;
   tilt: number;
   phase: number;
@@ -108,13 +109,28 @@ function circuits(hero: HTMLElement) {
   return { clear, tick };
 }
 
-export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame) => void, resizeCanvas: () => void) {
+export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame) => void, resizeCanvas: (compact: boolean) => void) {
   const hero = surface.closest<HTMLElement>(".hero")!;
   const dial = meter(hero);
   const traces = circuits(hero);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const fine = matchMedia("(hover: hover) and (pointer: fine)");
   const mobile = matchMedia("(max-width: 760px), (pointer: coarse)");
+  // Start small only on constrained phones. Otherwise keep full detail unless
+  // sustained frame misses show that the device cannot keep up.
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const constrained = navigator.hardwareConcurrency <= 4 || (memory !== undefined && memory <= 4);
+  let compact = mobile.matches && constrained;
+  let slowFrames = 0;
+  function applyQuality() {
+    hero.toggleAttribute("data-compact", compact);
+    resizeCanvas(compact);
+  }
+  function viewportChanged() {
+    compact = mobile.matches && constrained;
+    applyQuality();
+    refresh();
+  }
   let powered = false, paused = false, visible = true;
   let request = 0, last = 0, lastTick = 0;
   let age = 0, seconds = 0, phase = 0, light = 0, volts = 0;
@@ -128,6 +144,7 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
   function suspend() {
     if (request) cancelAnimationFrame(request);
     request = last = lastTick = 0;
+    slowFrames = 0;
   }
 
   function refresh() {
@@ -153,10 +170,17 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
     const running = !still && (powered || age < 1.5 || moving);
     // Keep fast movement responsive. Steady rotation only travels about 11 canvas units/s.
     const responsive = startup || moving || !powered;
-    const interval = 1000 / (mobile.matches ? (responsive ? 30 : 20) : (responsive ? 60 : 30));
+    const interval = 1000 / (!mobile.matches && responsive ? 60 : 30);
     if (running && last && now - lastTick < interval - 1) {
       schedule();
       return;
+    }
+    if (mobile.matches && !compact && running && last) {
+      slowFrames = now - last > 44 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      if (slowFrames >= 8) {
+        compact = true;
+        applyQuality();
+      }
     }
     const dt = last ? Math.min(.09, (now - last) / 1000) : 0;
     last = now;
@@ -197,7 +221,7 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
     manual -= step;
     if (angle > turn || angle < -turn) angle %= turn;
 
-    render({ yaw: angle - .04 + x * .49, tilt: .41 + y * .2, phase, light, seconds, volts });
+    render({ compact, yaw: angle - .04 + x * .49, tilt: .41 + y * .2, phase, light, seconds, volts });
     if (running) schedule();
     else suspend();
   }
@@ -227,7 +251,7 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
   }
 
   const resize = new ResizeObserver(() => {
-    resizeCanvas();
+    resizeCanvas(compact);
     refresh();
   });
   const view = new IntersectionObserver(([entry]) => {
@@ -235,7 +259,9 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
     refresh();
   });
   view.observe(hero);
+  applyQuality();
   resize.observe(surface);
+  mobile.addEventListener("change", viewportChanged);
   document.addEventListener("visibilitychange", refresh);
   reduced.addEventListener("change", preference);
   hero.addEventListener("pointermove", point);
@@ -269,6 +295,8 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
       suspend();
       resize.disconnect();
       view.disconnect();
+      mobile.removeEventListener("change", viewportChanged);
+      hero.removeAttribute("data-compact");
       document.removeEventListener("visibilitychange", refresh);
       reduced.removeEventListener("change", preference);
       hero.removeEventListener("pointermove", point);

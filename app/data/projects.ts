@@ -117,10 +117,11 @@ export type LibraryBook = {
   tags: string[];
   url: string;
   cover?: string;
-  trailer?: string;
-  trailerDurationSeconds?: number;
   status: "active" | "planned";
-};
+} & (
+  | { trailer: string; captions: string; trailerDurationSeconds: number }
+  | { trailer?: never; captions?: never; trailerDurationSeconds?: never }
+);
 
 export const libraryBooks: LibraryBook[] = [
   {
@@ -135,6 +136,7 @@ export const libraryBooks: LibraryBook[] = [
     tags: ["B1", "Interactive Reading", "Classic Literature"],
     url: "https://dorian-gray-adventure-edu-b1.netlify.app/",
     trailer: "/media/the-portraits-secret-trailer.mp4",
+    captions: "/media/the-portraits-secret.en.vtt",
     trailerDurationSeconds: 36.432,
     status: "active",
   },
@@ -151,6 +153,7 @@ export const libraryBooks: LibraryBook[] = [
     url: "https://pygmalionbook.netlify.app/",
     cover: "/media/pygmalion-book-cover-b2.webp",
     trailer: "/media/pygmalion-trailer-v18-final-higgins.mp4",
+    captions: "/media/pygmalion.en.vtt",
     trailerDurationSeconds: 39.173,
     status: "active",
   },

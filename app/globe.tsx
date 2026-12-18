@@ -13,15 +13,22 @@ function unit(lon: number, lat: number) {
   return [ring * Math.sin(lon * rad), Math.sin(lat * rad), ring * Math.cos(lon * rad)];
 }
 
-const dots = land.flatMap(([lat, count, ...runs]) => {
-  const points = [];
-  for (let i = 0; i < runs.length; i += 2) {
-    for (let col = runs[i]; col < runs[i + 1]; col++) {
-      points.push(unit((col + 0.5) * 360 / count - 180, lat));
+// Thin both axes. Keep the first point in each land run on sampled rows.
+function sampleLand(stride: number) {
+  return land.flatMap(([lat, count, ...runs], row) => {
+    if (row % stride) return [];
+    const points = [];
+    for (let i = 0; i < runs.length; i += 2) {
+      for (let col = runs[i]; col < runs[i + 1]; col += stride) {
+        points.push(unit((col + 0.5) * 360 / count - 180, lat));
+      }
     }
-  }
-  return points;
-});
+    return points;
+  });
+}
+
+const dots = sampleLand(1);
+const compactDots = sampleLand(2);
 
 const graticule = [
   ...Array.from({ length: 18 }, (_, i) =>
@@ -58,7 +65,7 @@ const cities = [
 }));
 
 function drawEarth(ctx: CanvasRenderingContext2D, frame: GlobeFrame) {
-  const { yaw, tilt, phase, light: power, seconds, volts } = frame;
+  const { compact, yaw, tilt, phase, light: power, seconds, volts } = frame;
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
   const c = Math.cos(tilt), s = Math.sin(tilt);
   const project = ([x, y, z]: number[]) => {
@@ -71,8 +78,8 @@ function drawEarth(ctx: CanvasRenderingContext2D, frame: GlobeFrame) {
   ctx.beginPath();
   for (const ring of graticule) {
     let tracing = false;
-    for (const world of ring) {
-      const [x, y, depth] = project(world);
+    for (let k = 0; k < ring.length; k += compact ? 3 : 1) {
+      const [x, y, depth] = project(ring[k]);
       if (depth > 0) {
         if (tracing) ctx.lineTo(x, y);
         else ctx.moveTo(x, y);
@@ -92,11 +99,13 @@ function drawEarth(ctx: CanvasRenderingContext2D, frame: GlobeFrame) {
   light.addColorStop(1, "#7bfaff");
   ctx.fillStyle = light;
   // Avoid allocating a projected array for each of the 6,000+ samples per frame.
-  for (const [px, py, pz] of dots) {
+  const samples = compact ? compactDots : dots;
+  for (let i = 0; i < samples.length; i++) {
+    const point = samples[i], px = point[0], py = point[1], pz = point[2];
     const z = pz * cos + px * sin;
     const depth = c * z + s * py;
     if (depth <= 0) continue;
-    const size = .64 + depth * 1.5;
+    const size = (.64 + depth * 1.5) * (compact ? 1.85 : 1);
     ctx.fillRect((px * cos - pz * sin) * radius - size / 2, (s * z - py * c) * radius - size / 2, size, size);
   }
 
@@ -177,15 +186,14 @@ export function LanguageGlobe({ powered }: { powered: boolean }) {
     const surface = canvas.current;
     if (!surface) return;
     const ctx = surface.getContext("2d");
-    function resizeCanvas() {
+    function resizeCanvas(compact: boolean) {
       if (!surface) return;
-      const scale = Math.min(2, window.devicePixelRatio || 1) * surface.clientWidth / 420;
+      const scale = Math.min(compact ? 1.5 : 2, window.devicePixelRatio || 1) * surface.clientWidth / 420;
       if (surface.width === Math.round(420 * scale) && surface.height === Math.round(360 * scale)) return;
       surface.width = Math.round(420 * scale);
       surface.height = Math.round(360 * scale);
       ctx?.setTransform(scale, 0, 0, scale, surface.width / 2, surface.height / 2);
     }
-    resizeCanvas();
     const controller = startLab(surface, frame => {
       if (ctx) drawEarth(ctx, frame);
     }, resizeCanvas);
