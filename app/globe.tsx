@@ -27,10 +27,13 @@ function sampleLand(stride: number) {
   });
 }
 
-const dots = sampleLand(1);
-const compactDots = sampleLand(2);
+// Build only the geometry used by the first visible frame. Cache each
+// resolution separately so a later quality change never resamples per frame.
+let dots: number[][] | undefined;
+let compactDots: number[][] | undefined;
 
-const graticule = [
+let graticule: number[][][] | undefined;
+const buildGrid = () => [
   ...Array.from({ length: 18 }, (_, i) =>
     Array.from({ length: 61 }, (_, j) => unit(i * 20, j * 3 - 90))),
   ...Array.from({ length: 11 }, (_, i) =>
@@ -76,7 +79,7 @@ function drawEarth(ctx: CanvasRenderingContext2D, frame: GlobeFrame) {
   ctx.save();
   ctx.rotate(-0.2);
   ctx.beginPath();
-  for (const ring of graticule) {
+  for (const ring of (graticule ??= buildGrid())) {
     let tracing = false;
     for (let k = 0; k < ring.length; k += compact ? 3 : 1) {
       const [x, y, depth] = project(ring[k]);
@@ -99,7 +102,7 @@ function drawEarth(ctx: CanvasRenderingContext2D, frame: GlobeFrame) {
   light.addColorStop(1, "#7bfaff");
   ctx.fillStyle = light;
   // Avoid allocating a projected array for each of the 6,000+ samples per frame.
-  const samples = compact ? compactDots : dots;
+  const samples = compact ? (compactDots ??= sampleLand(2)) : (dots ??= sampleLand(1));
   for (let i = 0; i < samples.length; i++) {
     const point = samples[i], px = point[0], py = point[1], pz = point[2];
     const z = pz * cos + px * sin;
@@ -185,9 +188,10 @@ export function LanguageGlobe({ powered }: { powered: boolean }) {
   useEffect(() => {
     const surface = canvas.current;
     if (!surface) return;
-    const ctx = surface.getContext("2d");
+    let ctx: CanvasRenderingContext2D | null = null;
     function resizeCanvas(compact: boolean) {
       if (!surface) return;
+      ctx ??= surface.getContext("2d");
       const scale = Math.min(compact ? 1.5 : 2, window.devicePixelRatio || 1) * surface.clientWidth / 420;
       if (surface.width === Math.round(420 * scale) && surface.height === Math.round(360 * scale)) return;
       surface.width = Math.round(420 * scale);

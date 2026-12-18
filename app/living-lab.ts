@@ -131,7 +131,9 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
     applyQuality();
     refresh();
   }
-  let powered = false, paused = false, visible = true;
+  // On mobile wait for the first intersection before allocating the canvas.
+  // The controls are ready immediately, even while the first layout is pending.
+  let powered = false, paused = false, visible = !mobile.matches;
   let request = 0, last = 0, lastTick = 0;
   let age = 0, seconds = 0, phase = 0, light = 0, volts = 0;
   let angle = 0, velocity = 0, manual = 0;
@@ -251,15 +253,16 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
   }
 
   const resize = new ResizeObserver(() => {
-    resizeCanvas(compact);
+    if (visible) resizeCanvas(compact);
     refresh();
   });
   const view = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
+    if (visible) applyQuality();
     refresh();
   });
   view.observe(hero);
-  applyQuality();
+  if (visible) applyQuality();
   resize.observe(surface);
   mobile.addEventListener("change", viewportChanged);
   document.addEventListener("visibilitychange", refresh);
