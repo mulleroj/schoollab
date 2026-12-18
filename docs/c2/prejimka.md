@@ -1,8 +1,8 @@
-# SchoolLab 2027 – technická přejímka C2
+# SchoolLab 2027 – závěrečná přejímka C2
 
-Majitelka projektu přijala výsledky C2 dne 19. 12. 2026. Technická část je uzavřena. Etapa D ani zveřejnění webu nejsou schválené.
+Majitelka projektu přijala výsledky C2 dne 19. 12. 2026. Technická a licenční přejímka C2 je uzavřena v rozsahu doložených oprávnění. Etapa D a produkční nasazení čekají na samostatné schválení.
 
-Výchozí commit je `094ad72f5c904448a1860331730c75a712036183` na větvi `feature/schoollab-advanced-experience`. Záznam patří ke stejnému commitu jako úpravy `app/globe.tsx` a `app/living-lab.ts` a obě přílohy C2.
+Výchozí commit je `094ad72f5c904448a1860331730c75a712036183` na větvi `feature/schoollab-advanced-experience`. Technickou část včetně obou příloh C2 uzavřel commit `d1edaaa3456470fc6316c009805ba409538f8388`.
 
 ## Přijaté výsledky
 
@@ -12,7 +12,13 @@ Výchozí commit je `094ad72f5c904448a1860331730c75a712036183` na větvi `featur
 - Majitelka schválila změny `app/data/projects.ts` z C1. Jde o typ knihy a dvě cesty k titulkům. Názvy, popisy, cílové adresy a dostupnost projektů se nezměnily.
 - Při ověřování C2 prošel produkční build, TypeScript, ESLint a všech osm původních testů. Kontrolní snímky záhlaví se shodovaly na mobilu i desktopu. Lokální náhled na [127.0.0.1:5197](http://127.0.0.1:5197/) využívá oddělenou kopii sestavení C2.
 
-**Před etapou D** musí majitelka potvrdit původ a oprávnění k použití [obrazových a audiovizuálních materiálů](../c1/materialy.md) a samostatně schválit etapu D. Jazyková přejímka titulků nepotvrzuje práva k filmům. Do té doby neprovádět push, merge ani nasazení.
+## Uzavření licenční přejímky
+
+Dne 19. 12. 2026 majitelka [potvrdila původ materiálů a rozsah souhlasu](../c1/materialy.md). Všechny prezentované vzdělávací projekty jsou podle jejího prohlášení její vlastní. Grafiky, ilustrace, obálky, trailery, hlasy a zvukové stopy pocházejí z její projektové tvorby. Souhlasí s jejich zveřejněním v rámci SchoolLab 2027 včetně technických úprav, optimalizace a doplnění titulků.
+
+Podmínka potvrzení původu a oprávnění pro C2 je splněna. Povinnost respektovat licenční podmínky případně použitých generativních nástrojů trvá. Konkrétní nástroje nebyly uvedeny.
+
+**Další krok vyžaduje samostatné rozhodnutí majitelky.** Do schválení etapy D neprovádět push, merge ani produkční nasazení.
 
 ## Plán pro schválenou etapu D
 
