@@ -111,8 +111,8 @@ function circuits(hero: HTMLElement) {
 
 export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame) => void, resizeCanvas: (compact: boolean) => void) {
   const hero = surface.closest<HTMLElement>(".hero")!;
-  const core = hero.closest(".site-shell")?.querySelector(".network-core");
-  let coreVisible = false;
+  const projects = hero.closest(".site-shell")?.querySelector(".zones-grid");
+  let projectsVisible = false;
   const dial = meter(hero);
   const traces = circuits(hero);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -151,14 +151,14 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
     slowFrames = 0;
   }
 
-  function syncCore() {
-    core?.toggleAttribute("data-running", powered && coreVisible && !document.hidden && !paused && !reduced.matches);
+  function syncProjects() {
+    projects?.toggleAttribute("data-running", powered && projectsVisible && !document.hidden && !paused && !reduced.matches);
   }
 
   function refresh() {
     suspend();
     hero.toggleAttribute("data-suspended", !visible || document.hidden || paused || reduced.matches);
-    syncCore();
+    syncProjects();
     schedule();
   }
 
@@ -265,9 +265,9 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
   });
   const view = new IntersectionObserver(entries => {
     for (const entry of entries) {
-      if (entry.target === core) {
-        coreVisible = entry.isIntersecting;
-        syncCore();
+      if (entry.target === projects) {
+        projectsVisible = entry.isIntersecting;
+        syncProjects();
       } else {
         visible = entry.isIntersecting;
         if (visible) applyQuality();
@@ -276,7 +276,7 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
     }
   });
   view.observe(hero);
-  if (core) view.observe(core);
+  if (projects) view.observe(projects);
   if (visible) applyQuality();
   resize.observe(surface);
   mobile.addEventListener("change", viewportChanged);
@@ -313,7 +313,7 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
       suspend();
       resize.disconnect();
       view.disconnect();
-      core?.removeAttribute("data-running");
+      projects?.removeAttribute("data-running");
       mobile.removeEventListener("change", viewportChanged);
       hero.removeAttribute("data-compact");
       document.removeEventListener("visibilitychange", refresh);

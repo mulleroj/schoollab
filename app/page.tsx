@@ -263,6 +263,9 @@ export default function Home() {
                       aria-label={`${project.cta}: ${project.title}`}
                     >
                       <span className="portal-rail" aria-hidden="true"><span /></span>
+                      <svg className="portal-pulse" aria-hidden="true" focusable="false">
+                        <rect width="100%" height="100%" rx="14" />
+                      </svg>
                       <ProjectArt visual={project.visual} label={project.visualLabel} />
                       <span className="portal-content">
                         <span className="portal-meta">{project.shortTitle}</span>
