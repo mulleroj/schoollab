@@ -228,7 +228,15 @@ export default function Home() {
         </div>
 
         <div className="zones-grid">
-          <div className="network-core" aria-hidden="true"><span className="core-node" /></div>
+          <div className="network-core" aria-hidden="true">
+            <span className="core-node">
+              <span className="core-charge" />
+              <span className="core-word" />
+            </span>
+            <span className="core-twin twin-english" />
+            <span className="core-twin twin-electro" />
+            <span className="core-wave" />
+          </div>
           {zones.map(([category, zone]) => {
             const zoneProjects = projects
               .filter((project) => project.category === category && project.status === "active")
@@ -281,6 +289,7 @@ export default function Home() {
                       </span>
                     </a>
                   ))}
+                  <span className="return-spark" aria-hidden="true" />
                 </div>
               </article>
             );

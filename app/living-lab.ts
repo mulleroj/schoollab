@@ -109,25 +109,72 @@ function circuits(hero: HTMLElement) {
   return { clear, tick };
 }
 
-// CSS owns elapsed time, including the optional pause before a flight. Only
-// completed flights and transfers advance the controller, never a frame tick.
+// CSS owns flight, delivery and fusion timing. The active-time clock below
+// is sampled only on state changes, never on a frame tick or a timeout.
 function projectEnergy(grid: HTMLElement) {
   const node = grid.querySelector<HTMLElement>(".core-node")!;
+  const rail = node.parentElement!;
+  const charge = node.querySelector<HTMLElement>(".core-charge")!;
+  const word = node.querySelector<HTMLElement>(".core-word")!;
   const cards = Array.from(grid.querySelectorAll<HTMLElement>(".project-portal"));
+  const wide = matchMedia("(min-width: 761px)");
+  const mouse = matchMedia("(hover: hover) and (pointer: fine)");
+  const english = (card: HTMLElement) => !!card.closest(".zone-english");
+  const row = (card: HTMLElement) => card.previousElementSibling ? 1 : -1;
   let remaining = [...cards];
-  let last: HTMLElement | undefined;
+  let last: HTMLElement[] = [];
   let target: HTMLElement;
   let position = 0;
-  let phase: "idle" | "flight" | "transfer" = "idle";
+  let phase: "idle" | "flight" | "transfer" | "split" = "idle";
   let pending = false;
+  let elapsed = 0;
+  let started: number | null = null;
+  let splitAt = random(41000, 62000);
+  let untilBridge = Math.floor(random(3, 7));
+  let hover: HTMLElement | null = null;
+  let hoverSince = 0;
+
+  function release() {
+    hover = null;
+    node.style.removeProperty("--pull-x");
+    node.style.removeProperty("--pull-y");
+    node.style.removeProperty("--lean");
+  }
+
+  function attract(event: PointerEvent) {
+    if (started === null || !mouse.matches || !wide.matches || event.pointerType !== "mouse" || phase === "split") return;
+    const card = (event.target as Element).closest<HTMLElement>(".project-portal");
+    if (card !== hover) {
+      hover = card;
+      hoverSince = performance.now();
+    }
+    if (phase !== "flight") return;
+    const box = node.getBoundingClientRect();
+    const dx = event.clientX - box.left - box.width / 2;
+    const dy = event.clientY - box.top - box.height / 2;
+    const distance = Math.hypot(dx, dy);
+    const pull = Math.max(0, 1 - distance / 116);
+    node.style.setProperty("--pull-x", `${dx * pull * .21}px`);
+    node.style.setProperty("--pull-y", `${dy * pull * .36}px`);
+    node.style.setProperty("--lean", `${dx * pull * .45}deg`);
+  }
 
   function fly() {
     if (!remaining.length) remaining = [...cards];
-    const choices = remaining.filter(card => card !== last);
-    target = choices[Math.floor(Math.random() * choices.length)];
-    const next = target.previousElementSibling ? 1 : -1;
+    const choices = remaining.filter(card => !last.includes(card));
+    const receivers = choices.filter(card => !english(card));
+    const bridge = wide.matches && untilBridge <= 0 && last.length === 1 && english(last[0]) && receivers.length > 0;
+    const candidates = bridge ? receivers : choices;
+    target = hover && candidates.includes(hover) && performance.now() - hoverSince > 900
+      ? hover : candidates[Math.floor(Math.random() * candidates.length)];
+    const next = row(target);
+    if (bridge) {
+      word.textContent = next === 1 ? "LIGHT" : "CURRENT";
+      node.toggleAttribute("data-bridge", true);
+      untilBridge = Math.floor(random(5, 9));
+    }
     const sameRow = position === next;
-    const detour = Math.random() < (sameRow ? .65 : .2);
+    const detour = bridge || Math.random() < (sameRow ? .65 : .2);
     const duration = detour ? random(1450, 2050) : sameRow ? random(520, 960) : random(880, 1680);
     const rest = position && Math.random() < .35 ? random(380, 950) : 0;
 
@@ -143,47 +190,94 @@ function projectEnergy(grid: HTMLElement) {
     phase = "flight";
   }
 
-  function transfer() {
-    delete node.dataset.flight;
-    const list = target.parentElement!;
-    list.style.setProperty("--beam-time", `${Math.round(random(1300, 1850))}ms`);
+  function send(card: HTMLElement, duration: number) {
+    const list = card.parentElement!;
+    list.style.setProperty("--beam-time", `${duration}ms`);
     list.style.setProperty("--intensity", String(random(.82, 1)));
     list.style.setProperty("--reach", String(random(1.02, 1.13)));
-    list.dataset.beam = position < 0 ? "top" : "bottom";
-    target.toggleAttribute("data-receiving", true);
+    list.dataset.beam = row(card) < 0 ? "top" : "bottom";
+    card.toggleAttribute("data-receiving", true);
+  }
+
+  function transfer() {
+    delete node.dataset.flight;
+    node.removeAttribute("data-bridge");
+    word.textContent = "";
+    node.style.removeProperty("--pull-x");
+    node.style.removeProperty("--pull-y");
+    node.style.removeProperty("--lean");
+    const duration = Math.round(random(1300, 1850));
+    send(target, duration);
+    node.style.setProperty("--beam-time", `${duration}ms`);
+    node.dataset.source = english(target) ? "english" : "electro";
     remaining.splice(remaining.indexOf(target), 1);
-    last = target;
+    last = [target];
+    untilBridge--;
     phase = "transfer";
   }
 
+  // Split only at a bag boundary. Opposite rows give each twin its own
+  // destination, and neither the previous nor the next visit repeats a card.
+  function split(now: number) {
+    release();
+    const side = english(last[0]) ? -row(last[0]) : row(last[0]);
+    last = cards.filter(card => row(card) === (english(card) ? side : -side));
+    rail.style.setProperty("--side", String(side));
+    rail.style.setProperty("--origin", String(position));
+    rail.toggleAttribute("data-split", true);
+    grid.toggleAttribute("data-pair", true);
+    for (const card of last) send(card, 1400);
+    splitAt = now + random(41000, 62000);
+    phase = "split";
+  }
+
   function clearTransfer() {
-    target.removeAttribute("data-receiving");
-    delete target.parentElement!.dataset.beam;
+    for (const card of last) {
+      card.removeAttribute("data-receiving");
+      delete card.parentElement!.dataset.beam;
+    }
+    delete node.dataset.source;
+    if (phase === "split") {
+      rail.removeAttribute("data-split");
+      grid.removeAttribute("data-pair");
+      position = 0;
+    }
   }
 
   function advance() {
     pending = false;
     if (phase === "flight") transfer();
     else {
-      if (phase === "transfer") clearTransfer();
-      fly();
+      if (phase !== "idle") clearTransfer();
+      const now = elapsed + (started === null ? 0 : performance.now() - started);
+      if (wide.matches && !remaining.length && now >= splitAt) split(now);
+      else fly();
     }
   }
 
   function finished(event: AnimationEvent) {
     const arrived = phase === "flight" && event.target === node &&
       (event.animationName === "core-travel" || event.animationName === "core-turn");
-    const delivered = phase === "transfer" && event.target === target && event.animationName === "project-contact";
-    if (!arrived && !delivered) return;
+    const delivered = phase === "transfer" && event.target === charge && event.animationName === "core-catch";
+    const merged = phase === "split" && event.target === node && event.animationName === "core-split";
+    if (!arrived && !delivered && !merged) return;
     if (grid.hasAttribute("data-running")) advance();
     else pending = true;
   }
 
   function configure(enabled: boolean, running: boolean) {
     grid.toggleAttribute("data-running", running);
+    if (running && started === null) started = performance.now();
+    if (!running && started !== null) {
+      elapsed += performance.now() - started;
+      started = null;
+      release();
+    }
     if (!enabled) {
-      if (phase === "transfer") clearTransfer();
+      if (phase === "transfer" || phase === "split") clearTransfer();
       delete node.dataset.flight;
+      node.removeAttribute("data-bridge");
+      word.textContent = "";
       node.style.removeProperty("--to");
       position = 0;
       phase = "idle";
@@ -192,10 +286,14 @@ function projectEnergy(grid: HTMLElement) {
   }
 
   grid.addEventListener("animationend", finished);
+  grid.addEventListener("pointermove", attract, { passive: true });
+  grid.addEventListener("pointerleave", release);
   return {
     configure,
     destroy() {
       grid.removeEventListener("animationend", finished);
+      grid.removeEventListener("pointermove", attract);
+      grid.removeEventListener("pointerleave", release);
       configure(false, false);
     },
   };

@@ -37,9 +37,10 @@ function Workshop() {
           </g>
           <text x="127" y="169" fill="#10495a" fontFamily="Georgia, serif" fontSize="57" fontStyle="italic" textAnchor="middle">Hello!</text>
           <path d="M69 181Q123 174 180 184Q111 179 82 187" stroke="#338396" strokeWidth="2" />
+          <path className="fresh-ink" pathLength="100" d="M69 181Q123 174 180 184" stroke="#006a94" strokeWidth="3" strokeLinecap="round" />
         </g>
       </g>
-      <g transform="rotate(32 193 197)" className="cast">
+      <g transform="rotate(32 193 197)" className="cast workshop-pen">
         <g className="nib">
           <rect x="188" y="85" width="16" height="136" rx="8" fill="#061827" stroke="#6b9299" />
           <path d="M188 110h16m-16 5h16m-16 92h16" stroke="#ebbc78" strokeWidth="4" />
@@ -58,7 +59,7 @@ function Playground() {
       <path d="M-25 210Q53 160 123 161T277 65M-21 234Q36 183 123 177T280 99" stroke="#746fe4" opacity=".65" />
       <ellipse cx="130" cy="150" rx="96" ry="97" stroke="#7eaafa" strokeDasharray="3 8" />
       {["A","B","C"].map((letter,i) =>
-        <g key={letter} transform={`translate(${[51, 135, 57][i]} ${[39, 93, 158][i]}) rotate(${[-16, 16, -6][i]} 44 44)`}>
+        <g key={letter} className={`play-letter letter-${i}`} transform={`translate(${[51, 135, 57][i]} ${[39, 93, 158][i]}) rotate(${[-16, 16, -6][i]} 44 44)`}>
           <g className={`key key-${i}`}>
             <rect x="0" y="12" width="86" height="86" rx="19" fill={["#126c8c","#5744a1","#b04549"][i]} />
             <rect width="86" height="86" rx="19" fill={["#8ef1ed","#bcabff","#ffa68d"][i]} stroke="#ffffff9c" strokeWidth="2" />
@@ -122,6 +123,11 @@ function Kingdom() {
       <path d="M-30 257 48 237l32 11 68-23 27 9 36-12 98-18v167H-30" fill="#101426" />
       <path d="M130 198q40 14-9 24t1 18 16 28" stroke="#ffbf5d" strokeWidth="4" opacity=".8" />
       <path d="M87 220H54l-14 14H-9m152 6h54l19-19h63" stroke="#e37e36" />
+      <g className="kingdom-current" stroke="#fff4ae" strokeWidth="3" strokeLinecap="round">
+        <path pathLength="100" d="M-9 234H40l14-14h33" />
+        <path pathLength="100" d="M130 198q40 14-9 24t1 18 16 28" />
+        <path pathLength="100" d="M143 240h54l19-19h63" />
+      </g>
       <circle cx="87" cy="220" r="3" fill="#ffc149" /><circle cx="143" cy="240" r="3" fill="#ffc149" />
       <path d="M50 68l6 10 8-5m130 4 5 7 11-3m-7 11 6 6 9-5" fill="none" stroke="#432036" strokeWidth="2"/>
     </>
