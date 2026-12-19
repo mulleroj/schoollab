@@ -25,6 +25,22 @@ html {
   background: var(--bg);
 }
 
+@media (forced-colors: none) {
+  html { scrollbar-color: var(--cyan) var(--bg); }
+
+  @supports selector(::-webkit-scrollbar-thumb) {
+    html { scrollbar-color: auto; }
+    html::-webkit-scrollbar { width: 15px; }
+    html::-webkit-scrollbar-track { background: var(--bg); }
+    html::-webkit-scrollbar-thumb {
+      background: var(--cyan);
+      border: 3px solid var(--bg);
+      border-radius: 12px;
+    }
+    html::-webkit-scrollbar-thumb:hover { background: #89e8ed; }
+  }
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -1427,8 +1443,35 @@ section[id] { scroll-margin-top: 20px; }
   inset: 14px auto 0 50%;
   width: 1px;
   background: var(--line);
+  container-type: size;
+  pointer-events: none;
 }
-.core-node, .zone-branch span {
+.core-node {
+  position: absolute;
+  top: 59%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 38%, white 8%, #d7beff 32%, #9956ff 67%, #602ba8);
+  box-shadow: 0 0 9px #b279ff;
+}
+.core-node::before, .core-node::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+.core-node::before {
+  inset: -18px;
+  background: radial-gradient(circle, #a569ff70, transparent 70%);
+}
+.core-node::after {
+  inset: 1px -9px;
+  border: 1px solid #d5b6ffcc;
+  transform: rotate(-24deg);
+}
+.zone-branch span {
   position: absolute;
   width: 7px;
   height: 7px;
@@ -1495,12 +1538,31 @@ section[id] { scroll-margin-top: 20px; }
   .portal-list { grid-auto-rows: 1fr; }
 }
 
-.site-shell[data-powered="true"] .core-node {
-  background: #d3ffff;
-  box-shadow: 0 0 10px var(--cyan);
-  animation: core-travel 1.5s 2.12s ease-in-out;
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .network-core[data-running] { --core-play: running; }
+  .site-shell[data-powered="true"] .core-node {
+    animation: core-travel 5s ease-in-out infinite alternate var(--core-play, paused);
+  }
+  .site-shell[data-powered="true"] .core-node::before {
+    animation: core-glow 2.5s ease-in-out infinite alternate var(--core-play, paused);
+  }
+  .site-shell[data-powered="true"] .core-node::after {
+    animation: core-tilt 7s ease-in-out infinite alternate var(--core-play, paused);
+  }
 }
-@keyframes core-travel { 60% { top: 98%; opacity: 1; } 70%, 80% { opacity: 0; } }
+/* Scale the path to the divider, keeping both ends alongside the cards. */
+@keyframes core-travel {
+  from { transform: translateY(-31cqh); }
+  to { transform: translateY(31cqh); }
+}
+@keyframes core-glow {
+  from { opacity: .6; transform: scale(.85); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+@keyframes core-tilt {
+  from { transform: rotate(-32deg); }
+  to { transform: rotate(18deg); }
+}
 .site-shell[data-powered="true"] .zone-branch span {
   background: var(--accent);
   box-shadow: 0 0 12px var(--accent);
@@ -2110,7 +2172,6 @@ footer > p {
   .study-flow-pulse { display: none !important; }
   .site-shell :is(.hero-link, .project-portal, .study-tool-cta, .future-lab-active):is(:hover, :focus-visible) :is(span, .detail),
   .site-shell .future-lab-active:is(:hover, :focus-visible) { transform: none !important; }
-  .site-shell[data-powered="true"] .core-node { animation: none; }
   .project-portal:hover, .project-portal:focus-visible { transform: none; }
   .site-shell[data-powered="true"] .library-book:hover,
   .site-shell[data-powered="true"] .library-book:has(.library-book-cta:focus-visible) { transform: none; }
