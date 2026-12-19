@@ -1733,9 +1733,13 @@ section[id] { scroll-margin-top: 20px; }
     filter: drop-shadow(0 1px 2px #4deaff);
     animation: ink-write var(--art-time);
   }
-  [data-receiving] .play-letter {
+  [data-receiving] .play-letter > g {
     transform-box: fill-box;
     transform-origin: center;
+  }
+  [data-receiving] .play-letter {
+    /* Pivot of the 86 × 98 key inside its original SVG group. */
+    transform-origin: calc(43 / 260 * 100%) calc(49 / 260 * 100%);
     animation: letter-lift 980ms ease-in-out var(--arrival) var(--core-play, paused);
   }
   [data-receiving] .letter-1 { animation-delay: calc(var(--arrival) + 170ms); --tilt: 9deg; }
@@ -1751,11 +1755,14 @@ section[id] { scroll-margin-top: 20px; }
   }
   [data-receiving] .kingdom-current path:nth-child(2) { animation-delay: calc(var(--arrival) + 350ms); }
   [data-receiving] .kingdom-current path:last-child { animation-delay: calc(var(--arrival) + 730ms); }
-  [data-receiving] .fortress { animation: kingdom-charge var(--art-time); }
-  [data-receiving] #windows rect { animation: windows-lit var(--art-time); }
-  [data-receiving] .filament { animation: filament-heat 1880ms ease-in-out var(--arrival) var(--core-play, paused); }
+  [data-receiving] .castle-light { animation: kingdom-charge var(--art-time); }
+  [data-receiving] .window-light { animation: windows-lit var(--art-time); }
+  [data-receiving] .filament, [data-receiving] .hot-filament {
+    animation: filament-heat 1880ms ease-in-out var(--arrival) var(--core-play, paused);
+  }
+  [data-receiving] .filament { animation-name: filament-warm; }
   [data-receiving] .incandescence {
-    transform-origin: 130px 104px;
+    transform-origin: 50% 40%;
     animation: lamp-heat 1880ms ease-in-out var(--arrival) var(--core-play, paused);
   }
 }
@@ -1771,12 +1778,13 @@ section[id] { scroll-margin-top: 20px; }
   18% { opacity: 1; transform: scale(1.38); }
   46% { opacity: .9; transform: scale(1.08); }
 }
+/* The pen and keys move in the original 260 × 260 drawing coordinates. */
 @keyframes pen-write {
-  0%, 100% { translate: 0 0; }
-  24% { translate: -90px -50px; }
-  47% { translate: -38px -65px; }
-  70% { translate: 20px -70px; }
-  80% { translate: 24px -79px; }
+  0%, 100% { transform: translate(0, 0); }
+  24% { transform: translate(-34.61538%, -19.23077%); }
+  47% { transform: translate(-14.61538%, -25%); }
+  70% { transform: translate(7.69231%, -26.92308%); }
+  80% { transform: translate(9.23077%, -30.38462%); }
 }
 @keyframes ink-write {
   0%, 24% { stroke-dashoffset: 100; opacity: 0; }
@@ -1786,10 +1794,10 @@ section[id] { scroll-margin-top: 20px; }
   100% { stroke-dashoffset: 0; opacity: 0; }
 }
 @keyframes letter-lift {
-  0%, 100% { translate: 0; rotate: 0deg; }
-  32% { translate: 0 -18px; rotate: var(--tilt, -9deg); }
-  62% { translate: 0 4px; rotate: 2deg; }
-  81% { translate: 0 -2px; rotate: -1deg; }
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  32% { transform: translateY(-6.92308%) rotate(var(--tilt, -9deg)); }
+  62% { transform: translateY(1.53846%) rotate(2deg); }
+  81% { transform: translateY(-0.76923%) rotate(-1deg); }
 }
 @keyframes kingdom-signal {
   from { opacity: 0; stroke-dashoffset: 23; }
@@ -1801,9 +1809,13 @@ section[id] { scroll-margin-top: 20px; }
   70% { filter: drop-shadow(0 0 2px #ffae00); }
 }
 @keyframes windows-lit { 35%, 55% { fill: #fffdd1; } }
-@keyframes filament-heat {
+@keyframes filament-warm {
   12% { stroke: #ffd18b; }
-  39%, 53% { stroke: white; stroke-width: 6; filter: drop-shadow(0 0 9px #fff3a7); }
+  39%, 53% { stroke: white; }
+}
+@keyframes filament-heat {
+  12% { opacity: 0; }
+  39%, 53% { opacity: 1; }
 }
 @keyframes lamp-heat {
   0%, 100% { scale: 1; }
@@ -1970,11 +1982,21 @@ section[id] { scroll-margin-top: 20px; }
   background: radial-gradient(ellipse at 30% 10%, #277782, #0d2934 79%);
   color: var(--accent);
 }
-.portal-visual svg { width: min(100%, 286px); overflow: visible; }
+.portal-visual svg, .portal-visual .lamp {
+  grid-area: 1 / 1;
+  z-index: 0;
+  width: min(100%, 286px);
+  overflow: visible;
+  pointer-events: none;
+}
+.portal-visual .lamp { display: grid; }
+.portal-visual .lamp svg { width: 100%; }
 .visual-language { background: radial-gradient(ellipse at 45% 45%, #484580, #161d38 82%); }
 .visual-voltage { background: #281c33; }
 .visual-circuit { background: radial-gradient(ellipse at 50% 40%, #59432c, #1d2027 78%); }
 .cast, .key { filter: drop-shadow(0 10px 7px #05131e66); }
+.hot-filament { opacity: 0; }
+.hot-filament use { filter: drop-shadow(0 0 9px #fff3a7); }
 .filament { filter: drop-shadow(0 0 4px #ffae00); }
 .incandescence { opacity: .46; transition: opacity .32s; }
 .site-shell[data-powered="true"] .incandescence { opacity: .83; }
@@ -2290,7 +2312,7 @@ footer > p {
   .section-heading > p { max-width: 320px; }
   .project-portal { grid-template-columns: minmax(0, 1fr); }
   .portal-visual { height: 178px; }
-  .portal-visual svg { width: 176px; }
+  .portal-visual svg, .portal-visual .lamp { width: 176px; }
   footer { grid-template-columns: 1fr auto; gap: 16px; }
   .footer-meta { grid-column: 1 / -1; }
 }
@@ -2332,7 +2354,7 @@ footer > p {
   .zone-header p { font-size: .71rem; }
 
   .portal-visual { height: auto; }
-  .portal-visual svg { width: 100%; }
+  .portal-visual svg, .portal-visual .lamp { width: 100%; }
   .study-tools { padding-bottom: 44px; }
   footer { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 16px; padding-block: 24px 28px; }
   footer > p { order: 2; text-align: left; }

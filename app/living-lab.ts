@@ -190,13 +190,56 @@ function projectEnergy(grid: HTMLElement) {
     phase = "flight";
   }
 
-  function send(card: HTMLElement, duration: number) {
+  // The core keeps time even when its destination is outside the viewport.
+  // Cache the chosen signal so scrolling never rerolls it or changes the route.
+  const signals = new Map<HTMLElement, { duration: number; intensity: number; reach: number }>();
+  const offscreen = new Set<HTMLElement>();
+
+  function clearCard(card: HTMLElement) {
+    card.removeAttribute("data-receiving");
+    delete card.parentElement!.dataset.beam;
+  }
+
+  function displaySignal(card: HTMLElement, entering = false) {
+    const signal = signals.get(card);
+    if (!signal || offscreen.has(card)) return;
     const list = card.parentElement!;
-    list.style.setProperty("--beam-time", `${duration}ms`);
-    list.style.setProperty("--intensity", String(random(.82, 1)));
-    list.style.setProperty("--reach", String(random(1.02, 1.13)));
+    list.style.setProperty("--beam-time", `${signal.duration}ms`);
+    list.style.setProperty("--intensity", String(signal.intensity));
+    list.style.setProperty("--reach", String(signal.reach));
     list.dataset.beam = row(card) < 0 ? "top" : "bottom";
     card.toggleAttribute("data-receiving", true);
+
+    if (!entering) return;
+    // On re-entry use the original animation start, not the next paint time.
+    const clock = (phase === "split" ? node : charge).getAnimations().find(animation =>
+      animation instanceof CSSAnimation && (animation.animationName === "core-catch" || animation.animationName === "core-split")
+    );
+    if (!clock) return;
+    for (const animation of list.getAnimations({ subtree: true })) {
+      if (!(animation instanceof CSSAnimation) || animation.timeline !== document.timeline) continue;
+      if (animation.animationName === "tap" || animation.animationName === "strike") continue;
+      if (clock.startTime != null && clock.playState === "running") animation.startTime = clock.startTime;
+      else animation.currentTime = clock.currentTime;
+    }
+  }
+
+  const cardsInView = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      const card = target as HTMLElement;
+      if (isIntersecting) {
+        if (offscreen.delete(card)) displaySignal(card, true);
+      } else {
+        offscreen.add(card);
+        if (signals.has(card)) clearCard(card);
+      }
+    }
+  }, { rootMargin: "32px" });
+  cards.forEach(card => cardsInView.observe(card));
+
+  function send(card: HTMLElement, duration: number) {
+    signals.set(card, { duration, intensity: random(.82, 1), reach: random(1.02, 1.13) });
+    displaySignal(card);
   }
 
   function transfer() {
@@ -232,10 +275,8 @@ function projectEnergy(grid: HTMLElement) {
   }
 
   function clearTransfer() {
-    for (const card of last) {
-      card.removeAttribute("data-receiving");
-      delete card.parentElement!.dataset.beam;
-    }
+    for (const card of last) clearCard(card);
+    signals.clear();
     delete node.dataset.source;
     if (phase === "split") {
       rail.removeAttribute("data-split");
@@ -291,6 +332,7 @@ function projectEnergy(grid: HTMLElement) {
   return {
     configure,
     destroy() {
+      cardsInView.disconnect();
       grid.removeEventListener("animationend", finished);
       grid.removeEventListener("pointermove", attract);
       grid.removeEventListener("pointerleave", release);
