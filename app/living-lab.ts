@@ -109,9 +109,102 @@ function circuits(hero: HTMLElement) {
   return { clear, tick };
 }
 
+// CSS owns elapsed time, including the optional pause before a flight. Only
+// completed flights and transfers advance the controller, never a frame tick.
+function projectEnergy(grid: HTMLElement) {
+  const node = grid.querySelector<HTMLElement>(".core-node")!;
+  const cards = Array.from(grid.querySelectorAll<HTMLElement>(".project-portal"));
+  let remaining = [...cards];
+  let last: HTMLElement | undefined;
+  let target: HTMLElement;
+  let position = 0;
+  let phase: "idle" | "flight" | "transfer" = "idle";
+  let pending = false;
+
+  function fly() {
+    if (!remaining.length) remaining = [...cards];
+    const choices = remaining.filter(card => card !== last);
+    target = choices[Math.floor(Math.random() * choices.length)];
+    const next = target.previousElementSibling ? 1 : -1;
+    const sameRow = position === next;
+    const detour = Math.random() < (sameRow ? .65 : .2);
+    const duration = detour ? random(1450, 2050) : sameRow ? random(520, 960) : random(880, 1680);
+    const rest = position && Math.random() < .35 ? random(380, 950) : 0;
+
+    node.style.setProperty("--from", String(position));
+    node.style.setProperty("--to", String(next));
+    // Cross the other stop without firing, or drift briefly on the same row.
+    const via = detour ? (sameRow ? -next : next) * random(1.13, 1.36) : next * random(.48, .8);
+    node.style.setProperty("--via", String(via));
+    node.style.setProperty("--flight", `${duration}ms`);
+    node.style.setProperty("--rest", `${rest}ms`);
+    node.dataset.flight = detour || sameRow ? "turn" : "direct";
+    position = next;
+    phase = "flight";
+  }
+
+  function transfer() {
+    delete node.dataset.flight;
+    const list = target.parentElement!;
+    list.style.setProperty("--beam-time", `${Math.round(random(1300, 1850))}ms`);
+    list.style.setProperty("--intensity", String(random(.82, 1)));
+    list.style.setProperty("--reach", String(random(1.02, 1.13)));
+    list.dataset.beam = position < 0 ? "top" : "bottom";
+    target.toggleAttribute("data-receiving", true);
+    remaining.splice(remaining.indexOf(target), 1);
+    last = target;
+    phase = "transfer";
+  }
+
+  function clearTransfer() {
+    target.removeAttribute("data-receiving");
+    delete target.parentElement!.dataset.beam;
+  }
+
+  function advance() {
+    pending = false;
+    if (phase === "flight") transfer();
+    else {
+      if (phase === "transfer") clearTransfer();
+      fly();
+    }
+  }
+
+  function finished(event: AnimationEvent) {
+    const arrived = phase === "flight" && event.target === node &&
+      (event.animationName === "core-travel" || event.animationName === "core-turn");
+    const delivered = phase === "transfer" && event.target === target && event.animationName === "project-contact";
+    if (!arrived && !delivered) return;
+    if (grid.hasAttribute("data-running")) advance();
+    else pending = true;
+  }
+
+  function configure(enabled: boolean, running: boolean) {
+    grid.toggleAttribute("data-running", running);
+    if (!enabled) {
+      if (phase === "transfer") clearTransfer();
+      delete node.dataset.flight;
+      node.style.removeProperty("--to");
+      position = 0;
+      phase = "idle";
+      pending = false;
+    } else if (running && (phase === "idle" || pending)) advance();
+  }
+
+  grid.addEventListener("animationend", finished);
+  return {
+    configure,
+    destroy() {
+      grid.removeEventListener("animationend", finished);
+      configure(false, false);
+    },
+  };
+}
+
 export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame) => void, resizeCanvas: (compact: boolean) => void) {
   const hero = surface.closest<HTMLElement>(".hero")!;
-  const projects = hero.closest(".site-shell")?.querySelector(".zones-grid");
+  const projects = hero.closest(".site-shell")?.querySelector<HTMLElement>(".zones-grid");
+  const energy = projects && projectEnergy(projects);
   let projectsVisible = false;
   const dial = meter(hero);
   const traces = circuits(hero);
@@ -152,7 +245,8 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
   }
 
   function syncProjects() {
-    projects?.toggleAttribute("data-running", powered && projectsVisible && !document.hidden && !paused && !reduced.matches);
+    const enabled = powered && !reduced.matches;
+    energy?.configure(enabled, enabled && projectsVisible && !document.hidden && !paused);
   }
 
   function refresh() {
@@ -313,7 +407,7 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
       suspend();
       resize.disconnect();
       view.disconnect();
-      projects?.removeAttribute("data-running");
+      energy?.destroy();
       mobile.removeEventListener("change", viewportChanged);
       hero.removeAttribute("data-compact");
       document.removeEventListener("visibilitychange", refresh);

@@ -1526,31 +1526,27 @@ section[id] { scroll-margin-top: 20px; }
   .portal-list { grid-auto-rows: 1fr; }
 }
 
-/* Four equal slots in DOM order. Beams and receivers share a clock and
-   pause together, including when only the single-column grid is visible. */
+/* One flight or one transfer at a time, including in the single-column grid. */
 .portal-pulse { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .zones-grid[data-running] { --core-play: running; }
-  .zone-english { --zone-delay: 0s; }
-  .zone-electro { --zone-delay: 8s; }
-  .project-portal, .portal-list::before { --slot: var(--zone-delay); }
-  .project-portal:nth-child(2), .portal-list::after { --slot: calc(var(--zone-delay) + 4s); }
-
-  .site-shell[data-powered="true"] .zones-grid {
-    --cycle: 16s linear infinite var(--core-play, paused);
-  }
-  .project-portal { --arrival: calc(var(--slot) + 640ms); }
   .site-shell[data-powered="true"] .core-node {
     /* Keep the same phase across single/double column layout changes. */
     --stop: 0px;
-    animation: core-travel var(--cycle);
+    transform: translateY(calc(var(--to, 0) * var(--stop)));
   }
+  .core-node[data-flight] {
+    animation: core-travel var(--flight) ease-in-out var(--rest) backwards var(--core-play, paused);
+  }
+  .core-node[data-flight="turn"] { animation-name: core-turn; }
   .site-shell[data-powered="true"] .portal-list {
     position: relative;
     --beam-length: calc(var(--zone-gap) / 2);
+    /* project-beam reaches scaleX(1) at 40%, irrespective of duration. */
+    --arrival: calc(var(--beam-time) * .4);
   }
-  .site-shell[data-powered="true"] .portal-list::before,
-  .site-shell[data-powered="true"] .portal-list::after {
+  .portal-list[data-beam="top"]::before,
+  .portal-list[data-beam="bottom"]::after {
     content: "";
     pointer-events: none;
     position: absolute;
@@ -1564,10 +1560,10 @@ section[id] { scroll-margin-top: 20px; }
     transform-origin: left;
     background: linear-gradient(90deg, #bd8cff, var(--accent) 56%, white);
     box-shadow: 0 0 5px var(--accent), 0 0 10px var(--accent);
-    animation: project-beam var(--cycle) var(--slot);
+    animation: project-beam var(--beam-time) linear var(--core-play, paused);
   }
   .site-shell[data-powered="true"] .portal-list::after { grid-row: 2 / 3; }
-  .site-shell[data-powered="true"] .project-portal::after {
+  .project-portal[data-receiving]::after {
     content: "";
     pointer-events: none;
     position: absolute;
@@ -1575,9 +1571,9 @@ section[id] { scroll-margin-top: 20px; }
     border-radius: inherit;
     box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 30px var(--accent-soft);
     opacity: 0;
-    animation: project-contact var(--cycle) var(--arrival);
+    animation: project-contact 1920ms linear var(--arrival) var(--core-play, paused);
   }
-  .site-shell[data-powered="true"] .portal-pulse {
+  .project-portal[data-receiving] .portal-pulse {
     display: block;
     position: absolute;
     inset: 1px;
@@ -1592,17 +1588,17 @@ section[id] { scroll-margin-top: 20px; }
     stroke-width: 3px;
     stroke-linecap: round;
   }
-  .site-shell[data-powered="true"] .portal-pulse rect {
+  .project-portal[data-receiving] .portal-pulse rect {
     /* Each rounded 14px corner shortens the perimeter by about 6px.
        Start midway down the right edge, mirror for a left-hand contact. */
     --perimeter: calc(200cqw + 200cqh - 24px);
     --contact: calc(20px - 100cqw - 50cqh);
     opacity: 0;
-    animation: project-lap var(--cycle) var(--arrival);
+    animation: project-lap 1600ms linear var(--arrival) var(--core-play, paused);
   }
   .zone-electro .portal-pulse { transform: scaleX(-1); }
-  .site-shell[data-powered="true"] .portal-visual {
-    animation: project-light var(--cycle) var(--arrival);
+  .project-portal[data-receiving] .portal-visual {
+    animation: project-light 1920ms linear var(--arrival) var(--core-play, paused);
   }
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
@@ -1644,32 +1640,37 @@ section[id] { scroll-margin-top: 20px; }
   .portal-pulse { transform: scaleX(-1); }
 }
 @keyframes core-travel {
-  0%, 16%, 50%, 66%, 100% { transform: translateY(calc(-1 * var(--stop))); animation-timing-function: ease-in-out; }
-  25%, 41%, 75%, 91% { transform: translateY(var(--stop)); animation-timing-function: ease-in-out; }
+  from { transform: translateY(calc(var(--from) * var(--stop))); }
+  to { transform: translateY(calc(var(--to) * var(--stop))); }
 }
-/* The beam reaches the border at 4% (640ms) and the response ends at 16%. */
+@keyframes core-turn {
+  from { transform: translateY(calc(var(--from) * var(--stop))); }
+  60% { transform: translateY(calc(var(--via) * var(--stop))); }
+  to { transform: translateY(calc(var(--to) * var(--stop))); }
+}
 @keyframes project-beam {
-  0%, 1% { transform: scaleX(0); opacity: 0; }
-  2% { opacity: 1; }
-  4%, 6% { transform: scaleX(1); opacity: 1; }
-  10%, 100% { transform: scaleX(1); opacity: 0; }
+  0%, 10% { transform: scaleX(0); opacity: 0; }
+  20% { opacity: var(--intensity); }
+  40% { transform: scaleX(1); opacity: var(--intensity); }
+  60% { transform: scaleX(var(--reach)); opacity: var(--intensity); }
+  100% { transform: scaleX(1); opacity: 0; }
 }
 @keyframes project-contact {
   0% { opacity: .8; }
-  1.5% { opacity: 1; }
-  7% { opacity: .64; }
-  12%, 100% { opacity: 0; }
+  12.5% { opacity: 1; }
+  58.333% { opacity: .64; }
+  100% { opacity: 0; }
 }
 @keyframes project-lap {
   0% { opacity: 1; stroke-dasharray: 0 5000; stroke-dashoffset: var(--contact); }
-  1% { stroke-dasharray: 86 5000; }
-  8% { opacity: 1; stroke-dasharray: 86 5000; }
-  10%, 100% { opacity: 0; stroke-dasharray: 0 5000; stroke-dashoffset: calc(var(--contact) - var(--perimeter)); }
+  10% { stroke-dasharray: 86 5000; }
+  80% { opacity: 1; stroke-dasharray: 86 5000; }
+  100% { opacity: 0; stroke-dasharray: 0 5000; stroke-dashoffset: calc(var(--contact) - var(--perimeter)); }
 }
 @keyframes project-light {
-  0%, 12%, 100% { filter: none; }
-  2% { filter: brightness(1.24) saturate(1.13); }
-  7% { filter: brightness(1.1) saturate(1.06); }
+  0%, 100% { filter: none; }
+  16.667% { filter: brightness(1.24) saturate(1.13); }
+  58.333% { filter: brightness(1.1) saturate(1.06); }
 }
 @keyframes core-glow {
   from { opacity: .6; transform: scale(.85); }
