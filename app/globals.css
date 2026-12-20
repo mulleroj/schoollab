@@ -2565,3 +2565,104 @@ footer > p {
   .future-network-rail > span, .future-lab-planned::before { animation: none !important; }
   .site-shell[data-powered="true"] .library-book .library-book-cta > span:last-child { transform: none; }
 }
+
+/* Christmas lights share the lab switch, pause and visibility state. */
+.brand-tools, .christmas-switch { display: flex; align-items: center; }
+.brand-tools { gap: clamp(6px, 1.4vw, 22px); }
+.christmas-switch {
+  flex: none;
+  cursor: pointer;
+  position: relative;
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  font: 600 .8rem/1 var(--font-sans);
+  color: #b6c8ce;
+  border-radius: 22px;
+}
+.christmas-switch::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  border: 1px solid #81959970;
+  border-radius: 22px;
+}
+.christmas-switch[aria-pressed="true"] { color: #ffe2a2; }
+.christmas-switch[aria-pressed="true"]::before { border-color: #efb74b82; background: #efb74b10; }
+.christmas-switch:hover::before { border-color: currentColor; }
+.christmas-switch svg { width: 18px; height: 18px; }
+[data-christmas] .hero .eyebrow { color: #ffda8b; }
+[data-christmas] .hero .eyebrow::before { background: currentColor; }
+[data-christmas] .rotate-earth svg { left: auto; right: 6%; }
+[data-christmas] .earth :is(.satellites, .greeting) { display: none; }
+[data-christmas] .hero::before {
+  background-image:
+    radial-gradient(ellipse 32% 61% at 15% 50%, #08779d96, transparent),
+    radial-gradient(ellipse 28% 58% at 86% 50%, #9753335c, transparent),
+    radial-gradient(ellipse 60% 65% at 50% 20%, #103b5759, transparent);
+}
+.winter-sky {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  inset: 0 calc((100% - 100vw) / 2);
+}
+.garland { position: absolute; width: 35%; max-width: 620px; top: -1px; }
+.west { left: -2%; }
+.east { right: -2%; transform: scaleX(-1); }
+.crystals svg {
+  color: #bceffe;
+  position: absolute;
+  width: clamp(14px, 1.6vw, 26px);
+  opacity: .63;
+}
+.crystals svg:nth-child(1) { left: 3%; top: 21%; rotate: 14deg; }
+.crystals svg:nth-child(2) { left: 27%; bottom: 13%; rotate: -10deg; }
+.crystals svg:nth-child(3) { right: 27%; top: 14%; rotate: 25deg; }
+.crystals svg:nth-child(4) { right: 3%; bottom: 16%; rotate: -12deg; }
+.winter-drift {
+  position: absolute;
+  inset: -230px -20px 0;
+  opacity: .68;
+  mask-image: linear-gradient(90deg, black, #0009 27%, transparent 40% 60%, #0009 73%, black);
+  background:
+    radial-gradient(circle at 19px 31px, #fbffff 1.3px, transparent 2px),
+    radial-gradient(circle at 96px 52px, #e1fbff 1px, transparent 1.8px),
+    radial-gradient(circle at 45px 109px, #dbfaff 1.7px, transparent 2.5px),
+    radial-gradient(circle at 131px 145px, #fff 1px, transparent 1.6px);
+  background-size: 154px 170px;
+}
+.winter-drift.near { background-size: 237px 230px; background-position: -50px 36px; opacity: .43; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-powered="true"] .winter-drift { animation: snowfall 8s linear infinite; }
+  [data-powered="true"] .winter-drift.near { animation: snowfall-near 6s linear infinite; }
+  .hero[data-suspended] .winter-drift { animation-play-state: paused; }
+}
+@keyframes snowfall { 50% { transform: translate(13px, 85px); } to { transform: translateY(170px); } }
+@keyframes snowfall-near { 50% { transform: translate(-17px, 115px); } to { transform: translateY(230px); } }
+[data-powered="true"] .garland ellipse { filter: drop-shadow(0 0 5px #ffcd73); }
+@media (max-width: 1130px) {
+  .christmas-switch { padding: 0; }
+  .christmas-switch span { display: none; }
+  .christmas-switch::before { inset: 5px; }
+  .brand-tools { gap: 4px; }
+}
+@media (max-width: 760px) {
+  [data-christmas] .hero .eyebrow { font-size: clamp(.55rem, 2.45vw, .7rem); gap: 6px; }
+  .garland { width: 30%; top: -5px; }
+  .crystals svg:nth-child(2), .crystals svg:nth-child(3) { display: none; }
+  .crystals svg:nth-child(1) { top: 53%; }
+  .crystals svg:nth-child(4) { top: 50%; }
+  .winter-drift { mask-image: linear-gradient(90deg, black, transparent 15% 85%, black); }
+}
+@media (max-width: 374px), (min-width: 761px) and (max-width: 880px) {
+  .brand-tools:has(.christmas-switch) .brand-glyph { display: none; }
+  .brand-tools:has(.christmas-switch) .brand-mark { font-size: .76rem; }
+  .topbar:has(.christmas-switch) .switch-label { font-size: .61rem; letter-spacing: .03em; }
+}
+@media (min-width: 761px) {
+  [data-christmas] .earth-station { left: -4%; }
+}
