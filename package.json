@@ -11,7 +11,7 @@
     "start": "vite preview --config vite.netlify.config.ts",
     "build:sites": "vinext build",
     "dev:sites": "vinext dev",
-    "test": "npm run build && node --test tests/netlify-build.test.mjs",
+    "test": "npm run build && node --experimental-strip-types --test tests/netlify-build.test.mjs tests/christmas-lights.test.mjs",
     "test:sites": "npm run build:sites && node --test tests/rendered-html.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern netlify-dist --ignore-pattern .next"
   },

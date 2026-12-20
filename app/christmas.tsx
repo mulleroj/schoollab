@@ -41,9 +41,11 @@ export function WinterSky() {
             return (
               <g key={i} transform={`translate(${360*t + 40*t*t} ${160*t*(1-t)}) rotate(${20-40*t})`}>
                 <path d="M0 0V7" stroke="#af9768" strokeWidth="3" />
-                <circle cy="11" r="13" fill={color} opacity=".08" />
-                <ellipse cy="11" rx="4" ry="6" fill={color} />
-                <ellipse cy="12" rx="1.6" ry="3" fill="#fffbe0" />
+                <g className="bulb-light">
+                  <circle cy="11" r="13" fill={color} opacity=".08" />
+                  <ellipse cy="11" rx="4" ry="6" fill={color} />
+                  <ellipse cy="12" rx="1.6" ry="3" fill="#fffbe0" />
+                </g>
               </g>
             );
           })}

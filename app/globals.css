@@ -2643,6 +2643,10 @@ footer > p {
 }
 @keyframes snowfall { 50% { transform: translate(13px, 85px); } to { transform: translateY(170px); } }
 @keyframes snowfall-near { 50% { transform: translate(-17px, 115px); } to { transform: translateY(230px); } }
+[data-powered="false"] .bulb-light { opacity: .28; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-powered="true"] .bulb-light { opacity: var(--bulb-light, 1); }
+}
 [data-powered="true"] .garland ellipse { filter: drop-shadow(0 0 5px #ffcd73); }
 @media (max-width: 1130px) {
   .christmas-switch { padding: 0; }
@@ -2652,7 +2656,8 @@ footer > p {
 }
 @media (max-width: 760px) {
   [data-christmas] .hero .eyebrow { font-size: clamp(.55rem, 2.45vw, .7rem); gap: 6px; }
-  .garland { width: 30%; top: -5px; }
+  .garland { width: 32%; top: -3px; }
+  .bulb-light { transform-box: fill-box; transform-origin: center; scale: 1.6; }
   .crystals svg:nth-child(2), .crystals svg:nth-child(3) { display: none; }
   .crystals svg:nth-child(1) { top: 53%; }
   .crystals svg:nth-child(4) { top: 50%; }
