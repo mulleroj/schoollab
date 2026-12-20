@@ -1,5 +1,8 @@
 // The same 420 × 360 coordinate system and visible-time clock as the globe.
 const tau = Math.PI * 2;
+const lap = 12;
+const angularSpeed = tau / lap;
+const flightAngle = (seconds: number) => seconds * angularSpeed - .24;
 const gold = "#ffda78";
 const ivory = "#fff9e6";
 const red = "#f42739";
@@ -36,7 +39,7 @@ function dot(ctx: Pen, x: number, y: number, radius: number, color: string) {
   ctx.fill();
 }
 
-function sleigh(ctx: Pen) {
+function sleigh(ctx: Pen, toss: number) {
   // Sack, presents, coat and mittens.
   paint(ctx, "M-34 5Q-40-14-23-15L-28-21L-15-20L-19-15Q-8-13-9 5Z", "#bd4027", gold);
   paint(ctx, "M-31-8l13-4 4 15-13 3Z", "#0ab49e", ivory);
@@ -53,6 +56,17 @@ function sleigh(ctx: Pen) {
   dot(ctx, 9, -21, 1.55, "#371c20");
   dot(ctx, 15, -18, 3, "#ff7755");
   paint(ctx, "M14-16Q11-20 1-14Q10-11 14-16Z", ivory);
+  // Santa reaches back to toss a parcel while his other hand holds the reins.
+  if (toss > 0) {
+    ctx.save();
+    ctx.translate(-5, -4);
+    ctx.rotate(.85 * toss - .4);
+    ctx.scale(toss, 1);
+    paint(ctx, "M0 0L-18 0", "", "#c4072c", 7);
+    paint(ctx, "M-17-3V3", "", ivory, 3);
+    dot(ctx, -22, 0, 4, "#133b40");
+    ctx.restore();
+  }
   // Gilt runners and curled prow.
   paint(ctx, "M-27 13l-2 8M18 11l4 10M-38 19q1 3 7 3H30Q44 22 41 13Q39 9 36 13", "", gold, 2.2);
   paint(ctx, "M-38-5Q-30-10-17 0Q-3 9 19 0Q24-12 34-7Q40-3 33 0Q31 15 13 15H-19Q-32 15-38-5Z", "#c4072c", gold, 2);
@@ -90,6 +104,63 @@ function orbit(a: number) {
   return { x, y, depth };
 }
 
+function pose(a: number) {
+  const { x, y, depth } = orbit(a);
+  const size = .78 + .22 * depth;
+  const facing = Math.tanh(9 * depth);
+  const dx = 170 * depth, dy = -62 * Math.sin(a) - .32 * dx;
+  const tilt = Math.atan2(dy * facing, Math.abs(dx) + 35);
+  const width = facing * size * (.36 + .64 * Math.abs(depth));
+  return { x, y, depth, size, tilt, width };
+}
+
+// Release only on the near side of the globe. Reconstruct each flight from
+// the lab clock so pausing or skipping frames never changes its trajectory.
+const presents = [
+  { at: .35, paper: "#ed2451", ribbon: gold, spin: -1.5 },
+  { at: 1.2, paper: "#00a993", ribbon: ivory, spin: 1.8 },
+  { at: 2, paper: "#ffba32", ribbon: "#c81943", spin: -2 },
+  { at: 2.85, paper: "#9654e8", ribbon: gold, spin: 1.4 },
+  { at: 11.45, paper: "#00a993", ribbon: gold, spin: 1.6 },
+];
+
+function throwPresents(ctx: Pen, seconds: number) {
+  let toss = 0;
+  for (const { at, paper, ribbon, spin } of presents) {
+    const age = seconds - at - lap * Math.floor((seconds - at + .24) / lap);
+    if (seconds < at - .24 || age > 1.45) continue;
+    if (age < .24) toss = Math.cos(age * Math.PI / .48) ** 2;
+    if (age < 0) continue;
+
+    const start = pose(flightAngle(at));
+    const c = Math.cos(start.tilt), s = Math.sin(start.tilt);
+    // Project the mitten into globe coordinates, then add a backwards throw
+    // to the sleigh's horizontal velocity and let gravity take over.
+    const x0 = start.x - 31 * start.width * c + 14 * start.size * s;
+    const y0 = start.y - 31 * start.width * s - 14 * start.size * c;
+    const vx = 170 * angularSpeed * start.depth - 112;
+    const vy = -78 + spin * 5;
+    const x = x0 + vx * age;
+    const y = y0 + (vy + 94 * age) * age;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, age * 10, (1.45 - age) * 4);
+    ctx.translate(x, y);
+    for (let i = 1; i <= 3; i++) {
+      const dt = i * .065;
+      if (age > dt) dot(ctx, -vx * dt, (94 * dt - vy - 188 * age) * dt, 2.6 - i * .5, gold);
+    }
+    ctx.rotate(start.tilt + spin * age);
+    const size = start.size * (1 - .2 * age);
+    ctx.scale(size, size);
+    paint(ctx, "M-10-6H10V10H-10Z", paper, "#381b35", 2);
+    paint(ctx, "M-11-8H11V-3H-11Z", paper, ivory, 1);
+    paint(ctx, "M-2-8H2V10H-2Z", ribbon);
+    paint(ctx, "M0-8Q-12-9-7-14Q-3-17 0-8Q3-17 7-14Q12-9 0-8", "", ribbon, 2.5);
+    ctx.restore();
+  }
+  return toss;
+}
+
 function clipHorizon(ctx: Pen, radius: number) {
   ctx.beginPath();
   ctx.rect(-210, -180, 420, 360);
@@ -99,7 +170,7 @@ function clipHorizon(ctx: Pen, radius: number) {
 }
 
 export function drawSanta(ctx: Pen, seconds: number, radius: number, compact: boolean) {
-  const angle = seconds * tau / 12 - .24;
+  const angle = flightAngle(seconds);
   ctx.save();
   ctx.lineJoin = ctx.lineCap = "round";
 
@@ -122,12 +193,12 @@ export function drawSanta(ctx: Pen, seconds: number, radius: number, compact: bo
     }
   }
   ctx.globalAlpha = 1;
+  const toss = throwPresents(ctx, seconds);
   let previous = orbit(angle);
   for (const offset of [0, .45, .79]) {
     const a = angle + offset;
-    const point = orbit(a);
-    const { x, y, depth } = point;
-    const size = .78 + .22 * depth;
+    const point = pose(a);
+    const { x, y, depth, size, tilt, width } = point;
     const beat = seconds * 7 + offset * 9;
     ctx.save();
     if (depth < 0) clipHorizon(ctx, radius);
@@ -141,12 +212,10 @@ export function drawSanta(ctx: Pen, seconds: number, radius: number, compact: bo
     }
     ctx.translate(x, y + (offset ? 2 * Math.sin(beat) : 0));
     // Foreshorten at the two turns, keeping the passengers upright.
-    const facing = Math.tanh(9 * depth);
-    const dx = 170 * depth, dy = -62 * Math.sin(a) - .32 * dx;
-    ctx.rotate(Math.atan2(dy * facing, Math.abs(dx) + 35));
-    ctx.scale(facing * size * (.36 + .64 * Math.abs(depth)), size);
+    ctx.rotate(tilt);
+    ctx.scale(width, size);
     if (offset) deer(ctx, beat, offset > .5);
-    else sleigh(ctx);
+    else sleigh(ctx, toss);
     ctx.restore();
     previous = point;
   }
