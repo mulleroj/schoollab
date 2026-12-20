@@ -16,18 +16,33 @@ export type GlobeFrame = {
   volts: number;
 };
 
+// Both strings share the measured voltage. Only a falling needle adds short dips.
+export function bulbBrightness(volts: number, speed: number, seconds: number) {
+  const steady = clamp(volts / nominal) ** 2;
+  const falling = smooth(clamp((-speed - .04) / .8));
+  const dip = (.5 - .5 * Math.cos(turn * seconds * 1.8)) ** 3;
+  return .28 + .72 * steady * (1 - .68 * falling * dip);
+}
+
 function meter(hero: HTMLElement) {
   const needle = hero.querySelector<SVGGElement>(".needle");
+  let sky: HTMLElement | null = null;
+  let seconds = 0;
   let volts = 0, speed = 0;
   let previous = nominal, target = nominal, changeAt = 1.4, duration = 0;
 
   function paint() {
     // The porcelain scale spans 136 degrees from 0 to 12 V.
     if (needle) needle.style.transform = "rotate(" + (volts * 136 / 12 - 68).toFixed(3) + "deg)";
+    if (sky) sky.style.setProperty("--bulb-light", bulbBrightness(volts, speed, seconds).toFixed(3));
     return volts;
   }
 
   return {
+    syncLights() {
+      sky = hero.querySelector<HTMLElement>(".winter-sky");
+      paint();
+    },
     resetTarget() {
       previous = target = nominal;
       changeAt = 1.4;
@@ -39,6 +54,7 @@ function meter(hero: HTMLElement) {
       return paint();
     },
     tick(on: boolean, t: number, dt: number) {
+      seconds = t;
       if (on && t >= changeAt + duration) {
         previous = target;
         changeAt = t;
@@ -523,6 +539,7 @@ export function startLab(surface: HTMLCanvasElement, render: (frame: GlobeFrame)
 
   return {
     configure(on: boolean, freeze: boolean) {
+      dial.syncLights();
       paused = freeze;
       if (freeze) {
         destX = x;

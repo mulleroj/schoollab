@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { drawSanta } from "./santa";
 import land from "./land.json";
 import { startLab, type GlobeFrame } from "./living-lab";
 
@@ -175,7 +176,8 @@ function drawEarth(ctx: CanvasRenderingContext2D, frame: GlobeFrame) {
 
 const regions = ["Evropa a Afrika", "Amerika", "Tichý oceán", "Asie"];
 
-export function LanguageGlobe({ powered }: { powered: boolean }) {
+export function LanguageGlobe({ powered, christmas }: { powered: boolean; christmas: boolean }) {
+  const flight = useRef({ christmas, powered });
   const canvas = useRef<HTMLCanvasElement>(null);
   const [region, setRegion] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -199,7 +201,11 @@ export function LanguageGlobe({ powered }: { powered: boolean }) {
       ctx?.setTransform(scale, 0, 0, scale, surface.width / 2, surface.height / 2);
     }
     const controller = startLab(surface, frame => {
-      if (ctx) drawEarth(ctx, frame);
+      if (!ctx) return;
+      drawEarth(ctx, frame);
+      if (flight.current.christmas) {
+        drawSanta(ctx, flight.current.powered ? frame.seconds : 0, radius, frame.compact);
+      }
     }, resizeCanvas);
     lab.current = controller;
     return () => {
@@ -209,8 +215,9 @@ export function LanguageGlobe({ powered }: { powered: boolean }) {
   }, []);
 
   useEffect(() => {
+    flight.current = { christmas, powered };
     lab.current?.configure(powered, paused);
-  }, [powered, paused]);
+  }, [powered, paused, christmas]);
 
   return (
     <>

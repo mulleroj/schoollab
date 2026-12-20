@@ -1,5 +1,6 @@
 "use client";
 
+import { ChristmasSwitch, isChristmasSeason, WinterSky } from "./christmas";
 import { LearningPath } from "./learning";
 import { filmPoster, ProjectGlyph, ProjectHub, ReadingLamp, ReadingRoom } from "./worlds";
 import { LanguageGlobe } from "./globe";
@@ -18,10 +19,37 @@ import {
 } from "./data/projects";
 
 export default function Home() {
+  const [season, setSeason] = useState(() => isChristmasSeason(new Date()));
+  const [christmas, setChristmas] = useState(season);
   const [powered, setPowered] = useState(false);
   const [activeZone, setActiveZone] = useState<ProjectCategory | null>(null);
   const [studyToolsVisible, setStudyToolsVisible] = useState(false);
   const studyToolsRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let timer: number;
+    function checkSeason() {
+      window.clearTimeout(timer);
+      const now = new Date();
+      const active = isChristmasSeason(now);
+      // Respect the visitor's switch until the season actually changes.
+      if (active !== season) {
+        setSeason(active);
+        setChristmas(active);
+      }
+      // Prague midnight is always on a whole UTC hour, even for visitors abroad.
+      const hour = 3_600_000;
+      timer = window.setTimeout(checkSeason, hour - now.getTime() % hour);
+    }
+    checkSeason();
+    document.addEventListener("visibilitychange", checkSeason);
+    window.addEventListener("pageshow", checkSeason);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkSeason);
+      window.removeEventListener("pageshow", checkSeason);
+    };
+  }, [season]);
 
   useEffect(() => {
     const section = studyToolsRef.current;
@@ -158,15 +186,19 @@ export default function Home() {
     <main
       className="site-shell"
       data-powered={powered}
+      data-christmas={christmas || undefined}
       data-active-zone={activeZone ?? "none"}
     >
       <div className="ambient-grid" aria-hidden="true" />
 
       <header className="topbar">
-        <a className="brand-mark" href="#top" aria-label={`${siteConfig.name} – začátek stránky`}>
-          <span className="brand-glyph" aria-hidden="true"><span /></span>
-          <span>{siteConfig.name}</span>
-        </a>
+        <div className="brand-tools">
+          <a className="brand-mark" href="#top" aria-label={`${siteConfig.name} – začátek stránky`}>
+            <span className="brand-glyph" aria-hidden="true"><span /></span>
+            <span>{siteConfig.name}</span>
+          </a>
+          {season && <ChristmasSwitch active={christmas} toggle={() => setChristmas(value => !value)} />}
+        </div>
         <nav aria-label="Sekce stránky">
           <a href="#projects">Projekty</a>
           <a href="#study-tools">AI učitel</a>
@@ -198,11 +230,14 @@ export default function Home() {
       </header>
 
       <section className="hero" id="top" aria-labelledby="hero-title">
-        <LanguageGlobe powered={powered} />
+        {christmas && <WinterSky />}
+        <LanguageGlobe powered={powered} christmas={christmas} />
 
         <div className="hero-center">
           <div className="hero-copy">
-            <p className="eyebrow">Digitální školní laboratoř</p>
+            <p className="eyebrow">
+              {christmas ? <>Veselé Vánoce <span aria-hidden="true">✦</span> <span lang="en">Merry Christmas</span></> : "Digitální školní laboratoř"}
+            </p>
             <h1 id="hero-title">SCHOOLLAB</h1>
             <p className="hero-slogan" lang="en">
               <span>Explore.</span> <span>Learn.</span> <span>Build.</span>
