@@ -2,6 +2,7 @@
 
 import { ChristmasSwitch, isChristmasSeason, WinterSky } from "./christmas";
 import { LearningPath } from "./learning";
+import { NotebookStudio } from "./notebook-studio";
 import { filmPoster, ProjectGlyph, ProjectHub, ReadingLamp, ReadingRoom } from "./worlds";
 import { LanguageGlobe } from "./globe";
 import { CircuitBoard, Feed, Transfer } from "./instruments";
@@ -17,6 +18,79 @@ import {
   type LibraryBook,
   type ProjectCategory,
 } from "./data/projects";
+
+function BookDescription({ book }: { book: LibraryBook }) {
+  const [expanded, setExpanded] = useState(false);
+  const [czech, setCzech] = useState(false);
+  if (!book.synopsis) return <p className="library-book-description">{book.description}</p>;
+
+  const paragraphs = czech ? book.synopsis.cs : [book.description, ...book.synopsis.en];
+  return (
+    <div className="library-book-description synopsis">
+      <div id={`synopsis-${book.id}`} lang={czech ? "cs" : "en"}>
+        {(expanded ? paragraphs : paragraphs.slice(0, 1)).map(text => <p key={text}>{text}</p>)}
+      </div>
+      <button type="button" aria-expanded={expanded} aria-controls={`synopsis-${book.id}`}
+        onClick={() => setExpanded(!expanded)}>{expanded ? "Skrýt anotaci" : "Celá anotace"}</button>
+      <button type="button" onClick={() => setCzech(!czech)}>{czech ? "English" : "Česky"}</button>
+    </div>
+  );
+}
+
+function BookTrailer({ book, duration }: { book: LibraryBook; duration: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+  const { closable, aspectRatio, preload = "metadata" } = book.trailerOptions ?? {};
+
+  useEffect(() => {
+    const player = video.current;
+    if (!player || !closable) return;
+    const pause = () => player.pause();
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) pause();
+    };
+    player.addEventListener("fullscreenchange", onFullscreenChange);
+    player.addEventListener("webkitendfullscreen", pause);
+    window.addEventListener("pagehide", pause);
+    return () => {
+      pause();
+      player.removeEventListener("fullscreenchange", onFullscreenChange);
+      player.removeEventListener("webkitendfullscreen", pause);
+      window.removeEventListener("pagehide", pause);
+    };
+  }, [closable]);
+
+  function close() {
+    video.current?.pause();
+    video.current?.load();
+    video.current?.focus({ preventScroll: true });
+    setStarted(false);
+  }
+
+  return (
+    <div className="library-book-trailer">
+      <p className="library-book-trailer-label">
+        BOOK TRAILER{` · ${duration}`}
+        {started && <button type="button" onClick={close} aria-label="Zavřít přehrávač">Zavřít ×</button>}
+      </p>
+      {/* Native lazy loading is not yet in the installed React video types. */}
+      <video
+        ref={video}
+        {...{ loading: "lazy" }}
+        aria-label={`${book.title} – book trailer`}
+        controls
+        playsInline
+        poster={filmPoster(book.id)}
+        preload={preload}
+        style={aspectRatio ? { aspectRatio } : undefined}
+        onPlay={closable ? () => setStarted(true) : undefined}
+        src={book.trailer}
+      >
+        <track kind="captions" src={book.captions} srcLang="en" label="English" />
+      </video>
+    </div>
+  );
+}
 
 export default function Home() {
   const [season, setSeason] = useState(() => isChristmasSeason(new Date()));
@@ -108,7 +182,7 @@ export default function Home() {
           </div>
           <h3>{book.title}</h3>
           <p className="library-book-subtitle">{book.subtitle}</p>
-          <p className="library-book-description">{book.description}</p>
+          <BookDescription book={book} />
           <div className="library-book-tags">
             {book.tags.map((tag) => <span key={tag}>{tag}</span>)}
           </div>
@@ -124,23 +198,7 @@ export default function Home() {
           </a>
         </div>
         {book.trailer && (
-          <div className="library-book-trailer">
-            <p className="library-book-trailer-label">
-              BOOK TRAILER{book.trailerDurationSeconds == null ? "" : ` · ${formatTrailerDuration(book.trailerDurationSeconds)}`}
-            </p>
-            {/* Native lazy loading is not yet in the installed React video types. */}
-            <video
-              {...{ loading: "lazy" }}
-              aria-label={`${book.title} – book trailer`}
-              controls
-              playsInline
-              poster={filmPoster(book.id)}
-              preload="metadata"
-              src={book.trailer}
-            >
-              <track kind="captions" src={book.captions} srcLang="en" label="English" />
-            </video>
-          </div>
+          <BookTrailer book={book} duration={formatTrailerDuration(book.trailerDurationSeconds)} />
         )}
       </ReadingRoom>
     );
@@ -202,6 +260,7 @@ export default function Home() {
         <nav aria-label="Sekce stránky">
           <a href="#projects">Projekty</a>
           <a href="#study-tools">AI učitel</a>
+          <a href="#ziva-knihovna">Živá knihovna</a>
           <a href="#library">Knihovna</a>
           <a href="#more">Další projekty</a>
         </nav>
@@ -224,7 +283,7 @@ export default function Home() {
         </button>
         <span id="lab-note" className="sr-only">
           {powered
-            ? "SchoolLab je aktivní. Oba světy i projektová síť jsou pod proudem."
+            ? "SchoolLab je aktivní. Animace výukových sekcí a projektové sítě jsou zapnuté."
             : "Všechny projekty jsou dostupné. Rozsviť SchoolLab a aktivuj jeho atmosféru."}
         </span>
       </header>
@@ -386,6 +445,8 @@ export default function Home() {
           </LearningPath>
         </article>
       </section>
+
+      <NotebookStudio powered={powered} />
 
       <section className="library-section" id="library" aria-labelledby="library-title">
         <Feed />
