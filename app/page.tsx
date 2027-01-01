@@ -2,6 +2,7 @@
 
 import { ChristmasSwitch, isChristmasSeason, WinterSky } from "./christmas";
 import { LearningPath } from "./learning";
+import { NotebookStudio } from "./notebook-studio";
 import { filmPoster, ProjectGlyph, ProjectHub, ReadingLamp, ReadingRoom } from "./worlds";
 import { LanguageGlobe } from "./globe";
 import { CircuitBoard, Feed, Transfer } from "./instruments";
@@ -259,6 +260,7 @@ export default function Home() {
         <nav aria-label="Sekce stránky">
           <a href="#projects">Projekty</a>
           <a href="#study-tools">AI učitel</a>
+          <a href="#ziva-knihovna">Živá knihovna</a>
           <a href="#library">Knihovna</a>
           <a href="#more">Další projekty</a>
         </nav>
@@ -281,7 +283,7 @@ export default function Home() {
         </button>
         <span id="lab-note" className="sr-only">
           {powered
-            ? "SchoolLab je aktivní. Oba světy i projektová síť jsou pod proudem."
+            ? "SchoolLab je aktivní. Animace výukových sekcí a projektové sítě jsou zapnuté."
             : "Všechny projekty jsou dostupné. Rozsviť SchoolLab a aktivuj jeho atmosféru."}
         </span>
       </header>
@@ -443,6 +445,8 @@ export default function Home() {
           </LearningPath>
         </article>
       </section>
+
+      <NotebookStudio />
 
       <section className="library-section" id="library" aria-labelledby="library-title">
         <Feed />

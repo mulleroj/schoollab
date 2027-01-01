@@ -71,6 +71,22 @@ test("server-renders the complete SchoolLab project hub", async () => {
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
 });
 
+test("renders Živá knihovna between the study tool and the literature library", async () => {
+  const html = await (await render()).text();
+  const studio = html.match(/<section\b[^>]*id="ziva-knihovna"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.ok(studio);
+  assert.ok(html.indexOf('id="study-tools"') < html.indexOf(studio));
+  assert.ok(html.indexOf(studio) < html.indexOf('id="library"'));
+  assert.match(studio, /Živá knihovna.*Gemini Notebook Studio/);
+  const buttons = [...studio.matchAll(/<button\b[^>]*aria-pressed="(true|false)"[^>]*>([^<]+)<\/button>/g)];
+  assert.deepEqual(buttons.map(([, , label]) => label), [
+    "Immersive Audio", "Audio &amp; Video", "Prezentace", "Infografiky a komiksy", "Gemini Notebook Sites",
+  ]);
+  assert.equal(buttons.filter(([, pressed]) => pressed === "true").length, 1);
+  assert.match(studio, /src="\/media\/ziva-knihovna-vojta\.png" alt="Robot Vojta/);
+  assert.match(studio, /<a\b(?=[^>]*href="https:\/\/ai-ve-vyuce-ziva-knihovna\.netlify\.app\/")(?=[^>]*target="_blank")(?=[^>]*rel="noopener noreferrer")[^>]*>/);
+});
+
 test("renders the original Library books with their approved links, covers, and trailer durations", async () => {
   const response = await render();
   const html = await response.text();
