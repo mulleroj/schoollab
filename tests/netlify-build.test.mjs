@@ -43,6 +43,7 @@ test("publishes all required static assets", async () => {
     access(new URL("favicon.svg", outputRoot)),
     access(new URL("og.png", outputRoot)),
     access(new URL("media/ziva-knihovna-vojta.png", outputRoot)),
+    access(new URL("media/vojta-pozdrav.mp4", outputRoot)),
     access(new URL("media/pygmalion-book-cover-b2.png", outputRoot)),
     access(new URL("media/pygmalion-book-cover-b2.webp", outputRoot)),
     access(new URL("media/pygmalion-trailer-v18-final-higgins.mp4", outputRoot)),

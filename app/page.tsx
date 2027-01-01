@@ -446,7 +446,7 @@ export default function Home() {
         </article>
       </section>
 
-      <NotebookStudio />
+      <NotebookStudio powered={powered} />
 
       <section className="library-section" id="library" aria-labelledby="library-title">
         <Feed />
