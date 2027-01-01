@@ -114,6 +114,8 @@ export type LibraryBook = {
   level: string;
   language: string;
   description: string;
+  synopsis?: { en: string[]; cs: string[] };
+  trailerOptions?: { aspectRatio: string; preload: "none" | "metadata"; closable: boolean };
   tags: string[];
   url: string;
   cover?: string;
@@ -155,6 +157,43 @@ export const libraryBooks: LibraryBook[] = [
     trailer: "/media/pygmalion-trailer-v18-final-higgins.mp4",
     captions: "/media/pygmalion.en.vtt",
     trailerDurationSeconds: 39.173,
+    status: "active",
+  },
+  {
+    id: "the-speckled-band",
+    number: 3,
+    title: "The Speckled Band",
+    subtitle: "Sherlock Holmes · Interactive Detective Mystery",
+    author: "Sir Arthur Conan Doyle",
+    level: "B1 English",
+    language: "English",
+    description: "A strange whistle. A locked room. A deadly secret.",
+    synopsis: {
+      en: [
+        "Two years ago, a young woman died under mysterious circumstances. Now her sister fears that the same thing may happen to her.",
+        "Step into Victorian London as Dr Watson and join Sherlock Holmes on one of his most mysterious investigations.",
+        "Listen to the witnesses, examine the evidence and discover the truth.",
+        "Can you solve the mystery before Sherlock Holmes?",
+      ],
+      cs: [
+        "Záhadné písknutí. Zamčený pokoj. Smrtelné tajemství.",
+        "Před dvěma lety zemřela mladá žena za záhadných okolností. Nyní se její sestra obává, že ji čeká stejný osud.",
+        "Přenes se do viktoriánského Londýna, vžij se do role doktora Watsona a připoj se k Sherlocku Holmesovi při vyšetřování jednoho z jeho nejzáhadnějších případů.",
+        "Vyslechni svědky, prozkoumej důkazy a odhal pravdu.",
+        "Dokážeš případ vyřešit dříve než Sherlock Holmes?",
+      ],
+    },
+    tags: [
+      "Reading comprehension", "Listening comprehension", "Interactive investigation",
+      "Evidence collection", "Critical thinking and deduction", "Five interactive chapters",
+      "Classroom Mode", "Printable investigation report",
+    ],
+    url: "https://the-speckled-band.netlify.app/",
+    cover: "/media/the-speckled-band-cover.webp",
+    trailer: "/media/the-speckled-band-trailer.mp4",
+    captions: "/media/the-speckled-band.en.vtt",
+    trailerDurationSeconds: 44.208333,
+    trailerOptions: { aspectRatio: "3/2", preload: "none", closable: true },
     status: "active",
   },
 ];

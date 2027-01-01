@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 // The optional scenery is keyed by existing book IDs. Other books use the neutral reading room.
-const scenery: Record<string, string> = { "the-portraits-secret": "portrait", pygmalion: "london" };
+const scenery: Record<string, string> = {
+  "the-portraits-secret": "portrait", pygmalion: "london", "the-speckled-band": "baker-street",
+};
 
 export function filmPoster(id: string) {
   return scenery[id] ? `/media/${scenery[id]}-poster.webp` : undefined;
@@ -47,7 +49,8 @@ export function ReadingRoom({ id, title, children }: { id: string; title: string
         // Pre-encoded local WebP, served directly by the static Vite build.
         // eslint-disable-next-line @next/next/no-img-element
         <img className="scenery" loading="lazy" decoding="async" alt="" src={`/media/${scene}-scene.webp`}
-          width={scene === "london" ? 960 : 1280} height={scene === "london" ? 540 : 720} />
+          width={scene === "london" ? 960 : scene === "baker-street" ? 1080 : 1280}
+          height={scene === "london" ? 540 : 720} />
       )}
       <div className="room-light" aria-hidden="true" />
       {children}

@@ -71,7 +71,7 @@ test("server-renders the complete SchoolLab project hub", async () => {
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
 });
 
-test("renders both active Library books with their approved links, covers, and trailer durations", async () => {
+test("renders the original Library books with their approved links, covers, and trailer durations", async () => {
   const response = await render();
   const html = await response.text();
   const [page, data, styles] = await Promise.all([
@@ -96,6 +96,27 @@ test("renders both active Library books with their approved links, covers, and t
   assert.match(data, /trailerDurationSeconds: 36\.432/);
   assert.match(data, /trailerDurationSeconds: 39\.173/);
   assert.match(page, /formatTrailerDuration\(book\.trailerDurationSeconds\)/);
+});
+
+test("places Holmes third with a lazy 3:2 native player and an English captions track", async () => {
+  const html = await (await render()).text();
+  assert.deepEqual([...html.matchAll(/<article id="book-([^"]+)"/g)].map(match => match[1]),
+    ["the-portraits-secret", "pygmalion", "the-speckled-band"]);
+  const card = html.match(/<article id="book-the-speckled-band"[\s\S]*?<\/article>/)?.[0] ?? "";
+  assert.match(card, /Sir Arthur Conan Doyle/);
+  assert.match(card, /B1 English/);
+  assert.match(card, /Sherlock Holmes · Interactive Detective Mystery/);
+  assert.match(card, /Five interactive chapters/);
+  assert.match(card, /href="https:\/\/the-speckled-band\.netlify\.app\/"[^>]*rel="noopener noreferrer"[^>]*target="_blank"/);
+  assert.match(card, /src="\/media\/the-speckled-band-cover\.webp" alt="" loading="lazy"/);
+  assert.match(card, /BOOK TRAILER(?:<!-- -->)? · 00:44/);
+  const player = card.match(/<video\b[^>]*>/)?.[0] ?? "";
+  for (const token of ['preload="none"', 'loading="lazy"', "controls", "playsInline", "aspect-ratio:3/2",
+    'src="/media/the-speckled-band-trailer.mp4"', 'poster="/media/baker-street-poster.webp"']) {
+    assert.ok(player.toLowerCase().includes(token.toLowerCase()), token);
+  }
+  assert.match(card, /<track kind="captions" src="\/media\/the-speckled-band.en.vtt" srcLang="en" label="English"/i);
+  assert.match(html, /href="#book-the-speckled-band"/);
 });
 
 test("keeps the AI study tool independent from English and Electro categories", async () => {
